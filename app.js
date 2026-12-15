@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE v4 — sin frameworks.
+/* Tasas VE v6 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -25,6 +25,8 @@ const OLD_CACHE_KEY = "tasas-ve-v1";
 const GRAMS_PER_OZ = 31.1034768;
 let state = loadCache();
 let errors = {};
+let usingCache = false; // última consulta falló (total o parcial) y se usa lo guardado
+let lastConversion = null;
 
 const $ = (s) => document.querySelector(s);
 const nf = (min, max) => new Intl.NumberFormat("es-VE", {
@@ -336,12 +338,51 @@ function parseAmount(s) {
   const n = Number(clean);
   return Number.isFinite(n) && n >= 0 ? n : null;
 }
+const RECORD_FOR = { USD: ["usd"], EUR: ["eur"], COP: ["cop", "usd"],
+  USDT: ["usdt"], XAU: ["xau", "usd"], VES: [] };
+function involvedRecords(from, to) {
+  const codes = [...new Set([...(RECORD_FOR[from] || []), ...(RECORD_FOR[to] || [])])];
+  return { codes, records: codes.map((c) => state[c]).filter(Boolean) };
+}
+function isOfflineFor(from, to) {
+  if (!navigator.onLine) return true;
+  const { codes } = involvedRecords(from, to);
+  return codes.some((c) => errors[c]);
+}
+function rateTimestamp(from, to) {
+  const { records } = involvedRecords(from, to);
+  const times = records.map((r) => parseDate(r.fetchedAt)).filter(Boolean);
+  if (!times.length) return null;
+  return new Date(Math.min(...times.map((d) => d.getTime()))).toISOString();
+}
+function latestUpdate() {
+  const times = CODES.map((c) => state[c] && parseDate(state[c].fetchedAt)).filter(Boolean);
+  if (!times.length) return null;
+  return new Date(Math.max(...times.map((d) => d.getTime()))).toISOString();
+}
+function updateOfflineBanner() {
+  const banner = $("#offline-banner");
+  if (!banner) return;
+  const show = (!navigator.onLine || usingCache) && Object.keys(state).length > 0;
+  banner.hidden = !show;
+  if (show) {
+    const last = latestUpdate();
+    banner.textContent = "Sin conexión · última actualización "
+      + (last ? fmtDateTime(last) : "guardada en este dispositivo");
+  }
+}
 function renderConverter() {
   const amount = parseAmount($("#amount").value);
   const from = $("#from").value, to = $("#to").value;
   const rf = rateToBs(from), rt = rateToBs(to);
   const result = $("#result"), note = $("#conv-note");
-  if (amount === null) { result.textContent = "Escribe un monto válido."; note.textContent = ""; return; }
+  document.querySelectorAll("[data-pair]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.pair === from + ":" + to)));
+  document.querySelectorAll("[data-amount]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(amount !== null && Number(b.dataset.amount) === amount)));
+  lastConversion = null;
+  $("#share-wa").disabled = true;
+  if (amount === null) { result.textContent = "—"; note.textContent = "Escribe un monto válido."; return; }
   if (!rf || !rt) {
     result.textContent = "—";
     note.textContent = "Falta una tasa para convertir; actualiza o revisa el error de la fuente.";
@@ -349,15 +390,33 @@ function renderConverter() {
   }
   const out = amount * rf / rt;
   const fmtOut = (to === "XAU" || from === "XAU") ? nf(2, 4) : nf(2, 2);
-  result.textContent = fmtMoney(amount) + " " + SYMBOL[from] + " = "
-    + fmtOut.format(out) + " " + SYMBOL[to];
+  result.textContent = fmtOut.format(out) + " " + SYMBOL[to];
   const m = methodNote(from, to);
-  note.textContent = "1 " + SYMBOL[from] + " = " + nf(4, 6).format(rf / rt) + " " + SYMBOL[to]
+  note.textContent = fmtMoney(amount) + " " + SYMBOL[from] + " = " + fmtOut.format(out) + " " + SYMBOL[to]
+    + " · 1 " + SYMBOL[from] + " = " + nf(4, 6).format(rf / rt) + " " + SYMBOL[to]
     + (m ? " · " + m : "");
+  lastConversion = { amount, from, to, out, rate: rf / rt, method: m,
+    offline: isOfflineFor(from, to), at: rateTimestamp(from, to), fmtOut };
+  $("#share-wa").disabled = false;
+}
+function conversionText() {
+  const c = lastConversion;
+  if (!c) return null;
+  const eq = fmtMoney(c.amount) + " " + SYMBOL[c.from] + " = "
+    + c.fmtOut.format(c.out) + " " + SYMBOL[c.to];
+  const rateName = c.method || "tasa de referencia";
+  const when = c.at ? fmtDateTime(c.at) : "";
+  const rateLine = "Tasa: 1 " + SYMBOL[c.from] + " = " + nf(4, 6).format(c.rate)
+    + " " + SYMBOL[c.to] + " (" + rateName + ")"
+    + (c.offline
+      ? " · última actualización: " + when
+      : when ? " · " + when : "");
+  return eq + "\n" + rateLine + "\nCalculado con Tasas VE: https://giancarloh.github.io/tasas-ve/";
 }
 function render(statusText) {
   for (const code of CODES) renderCard(code);
   renderConverter();
+  updateOfflineBanner();
   if (statusText) $("#status").textContent = statusText;
 }
 async function refresh() {
@@ -374,6 +433,7 @@ async function refresh() {
       ? "tiempo de espera agotado" : String((res.reason && res.reason.message) || res.reason);
   });
   if (ok) saveCache();
+  usingCache = ok < CODES.length && Object.keys(state).length > 0;
   const now = fmtDateTime(nowIso());
   render(ok === CODES.length
     ? "Actualizado: " + now + "." +
@@ -391,6 +451,38 @@ $("#swap").addEventListener("click", () => {
   const f = $("#from"), t = $("#to");
   [f.value, t.value] = [t.value, f.value];
   renderConverter();
+});
+document.querySelectorAll("[data-amount]").forEach((b) =>
+  b.addEventListener("click", () => { $("#amount").value = b.dataset.amount; renderConverter(); }));
+document.querySelectorAll("[data-pair]").forEach((b) =>
+  b.addEventListener("click", () => {
+    const [f, t] = b.dataset.pair.split(":");
+    $("#from").value = f; $("#to").value = t;
+    renderConverter();
+  }));
+let copyTimer = null;
+$("#result").addEventListener("click", async () => {
+  const text = conversionText();
+  if (!text) return;
+  const eq = text.split("\n")[0];
+  let copied = false;
+  try { await navigator.clipboard.writeText(eq); copied = true; } catch {}
+  if (!copied) {
+    const ta = document.createElement("textarea");
+    ta.value = eq; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { copied = document.execCommand("copy"); } catch {}
+    ta.remove();
+  }
+  const fb = $("#copy-feedback");
+  fb.textContent = copied ? "Copiado" : "No se pudo copiar";
+  clearTimeout(copyTimer);
+  copyTimer = setTimeout(() => { fb.textContent = ""; }, 2000);
+});
+$("#share-wa").addEventListener("click", () => {
+  const text = conversionText();
+  if (!text) return;
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
 });
 window.addEventListener("offline", () =>
   render("Estás sin conexión; se muestra la última respuesta válida guardada."));

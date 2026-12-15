@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Dólar y euro BCV, peso colombiano, USDT P2P y oro, con conversor y fuentes de respaldo. PWA ligera, sin cuentas.">
+<meta name="description" content="Dólar y euro BCV, peso colombiano, USDT P2P y oro, con calculadora rápida y fuentes de respaldo. PWA ligera, sin cuentas.">
 <meta name="theme-color" id="theme-color" content="#0b4f3a">
 <title>Tasas VE — BCV, peso, USDT y oro</title>
 <link rel="manifest" href="./manifest.webmanifest">
@@ -23,7 +23,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=5">
+<link rel="stylesheet" href="./styles.css?v=6">
 </head>
 <body>
 <header class="top">
@@ -51,6 +51,7 @@
 
 <main>
   <p id="status" class="status" role="status">Consultando fuentes…</p>
+  <p id="offline-banner" class="offline" role="status" hidden></p>
 
   <section class="rates" aria-label="Tasas">
     <article class="rate" id="card-usd">
@@ -88,36 +89,58 @@
     </article>
   </section>
 
-  <section class="converter" aria-label="Conversor">
-    <h2>Conversor</h2>
-    <div class="conv-grid">
-      <label>Monto
-        <input id="amount" type="text" inputmode="decimal" value="100" autocomplete="off">
-      </label>
-      <label>De
-        <select id="from">
-          <option value="USD" selected>USD · dólar BCV</option>
-          <option value="EUR">EUR · euro BCV</option>
-          <option value="COP">COP · peso colombiano</option>
-          <option value="USDT">USDT · P2P</option>
-          <option value="XAU">Oro · por gramo</option>
-          <option value="VES">Bs. · bolívar</option>
-        </select>
-      </label>
-      <button id="swap" class="btn ghost swap" type="button" aria-label="Invertir conversión">⇄</button>
-      <label>A
-        <select id="to">
-          <option value="VES" selected>Bs. · bolívar</option>
-          <option value="USD">USD · dólar BCV</option>
-          <option value="EUR">EUR · euro BCV</option>
-          <option value="COP">COP · peso colombiano</option>
-          <option value="USDT">USDT · P2P</option>
-          <option value="XAU">Oro · por gramo</option>
-        </select>
-      </label>
+  <section class="converter" aria-label="Calculadora rápida">
+    <h2>Calculadora rápida</h2>
+    <div class="chips" role="group" aria-label="Pares frecuentes">
+      <button type="button" class="chip" data-pair="USD:VES">USD → Bs.</button>
+      <button type="button" class="chip" data-pair="VES:USD">Bs. → USD</button>
+      <button type="button" class="chip" data-pair="USDT:VES">USDT → Bs.</button>
+      <button type="button" class="chip" data-pair="COP:VES">COP → Bs.</button>
     </div>
-    <p class="result" id="result">—</p>
+    <div class="calc-field">
+      <label for="amount">Monto</label>
+      <div class="calc-row">
+        <input id="amount" class="calc-amount" type="text" inputmode="decimal" value="100" autocomplete="off" aria-label="Monto a convertir">
+        <select id="from" class="calc-select" aria-label="Moneda de origen">
+          <option value="USD" selected>USD</option>
+          <option value="EUR">EUR</option>
+          <option value="COP">COP</option>
+          <option value="USDT">USDT</option>
+          <option value="XAU">Oro · g</option>
+          <option value="VES">Bs.</option>
+        </select>
+      </div>
+    </div>
+    <div class="calc-swap-row">
+      <button id="swap" class="swap-circle" type="button" aria-label="Invertir conversión">⇄</button>
+    </div>
+    <div class="calc-field">
+      <span class="calc-label" id="result-label">Resultado · toca para copiar</span>
+      <div class="calc-row">
+        <button id="result" class="calc-result" type="button" aria-labelledby="result-label">—</button>
+        <select id="to" class="calc-select" aria-label="Moneda de destino">
+          <option value="VES" selected>Bs.</option>
+          <option value="USD">USD</option>
+          <option value="EUR">EUR</option>
+          <option value="COP">COP</option>
+          <option value="USDT">USDT</option>
+          <option value="XAU">Oro · g</option>
+        </select>
+      </div>
+    </div>
+    <div class="chips" role="group" aria-label="Montos frecuentes">
+      <button type="button" class="chip" data-amount="1">1</button>
+      <button type="button" class="chip" data-amount="5">5</button>
+      <button type="button" class="chip" data-amount="10">10</button>
+      <button type="button" class="chip" data-amount="20">20</button>
+      <button type="button" class="chip" data-amount="50">50</button>
+      <button type="button" class="chip" data-amount="100">100</button>
+    </div>
     <p class="note" id="conv-note"></p>
+    <div class="calc-actions">
+      <button id="share-wa" class="btn share-wa" type="button">Compartir por WhatsApp</button>
+      <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
+    </div>
   </section>
 
   <section class="sources">
@@ -148,6 +171,6 @@
   </section>
 </main>
 <footer>Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</footer>
-<script src="./app.js?v=5" defer></script>
+<script src="./app.js?v=6" defer></script>
 </body>
 </html>
