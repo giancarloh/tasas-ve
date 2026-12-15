@@ -3,7 +3,7 @@
    la última respuesta válida vive en localStorage (app.js).
    Red primero para que una PWA instalada reciba la versión nueva;
    la caché solo entra sin conexión. */
-const CACHE = "tasas-ve-shell-v2";
+const CACHE = "tasas-ve-shell-v3";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
