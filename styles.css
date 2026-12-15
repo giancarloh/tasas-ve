@@ -8,11 +8,12 @@
   --shadow:0 10px 28px rgba(23,51,38,.09),0 2px 8px rgba(23,51,38,.06);
 }
 html[data-theme="dark"]{
-  --bg:#0c1210; --paper:#161f1a; --ink:#edf3ee; --muted:#a7b4aa;
-  --line:#27342c; --accent:#5cc79a; --accent-ink:#082117;
-  --danger:#ff9d8a; --bronze:#d4af5f; --field:#101713;
-  --seg-on:#edf3ee; --seg-on-ink:#161f1a;
-  --shadow:0 12px 30px rgba(0,0,0,.34),0 2px 8px rgba(0,0,0,.24);
+  /* Monokai suave: gris cálido, no negro puro */
+  --bg:#23241f; --paper:#2e2f28; --ink:#f8f8f2; --muted:#c9cabe;
+  --line:#45463c; --accent:#a6e22e; --accent-ink:#23241f;
+  --danger:#ff9db0; --bronze:#e6db74; --field:#26271f;
+  --seg-on:#a6e22e; --seg-on-ink:#23241f;
+  --shadow:0 12px 30px rgba(0,0,0,.35),0 2px 8px rgba(0,0,0,.25);
 }
 html{font-size:16px;-webkit-text-size-adjust:100%}
 html[data-font="s"]{font-size:14.5px}

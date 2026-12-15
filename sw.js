@@ -3,9 +3,9 @@
    la última respuesta válida vive en localStorage (app.js).
    Red primero para que una PWA instalada reciba la versión nueva;
    la caché solo entra sin conexión. */
-const CACHE = "tasas-ve-shell-v4";
+const CACHE = "tasas-ve-shell-v5";
 const SHELL = [
-  "./", "./index.html", "./styles.css?v=4", "./app.js?v=4",
+  "./", "./index.html", "./styles.css?v=5", "./app.js?v=5",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 self.addEventListener("install", (e) => {

@@ -41,7 +41,7 @@ function applyPrefs() {
   document.querySelectorAll("[data-font-btn]").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.fontBtn === font)));
   const meta = document.getElementById("theme-color");
-  if (meta) meta.content = theme === "dark" ? "#0d1512" : "#0b4f3a";
+  if (meta) meta.content = theme === "dark" ? "#23241f" : "#0b4f3a";
 }
 document.querySelectorAll("[data-theme-btn]").forEach((b) =>
   b.addEventListener("click", () => {

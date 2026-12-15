@@ -19,11 +19,11 @@
     document.documentElement.dataset.theme = t;
     var f = localStorage.getItem("tasas-ve-font");
     if (f === "s" || f === "m" || f === "l") document.documentElement.dataset.font = f;
-    document.getElementById("theme-color").content = t === "dark" ? "#0d1512" : "#0b4f3a";
+    document.getElementById("theme-color").content = t === "dark" ? "#23241f" : "#0b4f3a";
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=4">
+<link rel="stylesheet" href="./styles.css?v=5">
 </head>
 <body>
 <header class="top">
@@ -148,6 +148,6 @@
   </section>
 </main>
 <footer>Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</footer>
-<script src="./app.js?v=4" defer></script>
+<script src="./app.js?v=5" defer></script>
 </body>
 </html>
