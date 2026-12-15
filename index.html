@@ -23,7 +23,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./styles.css?v=8">
+<link rel="stylesheet" href="./styles.css?v=9">
 </head>
 <body>
 <header class="top">
@@ -143,8 +143,13 @@
     </div>
   </section>
 
-  <section class="sources">
-    <h2>Fuentes y método</h2>
+  <details class="sources">
+    <summary>
+      <span class="sources-title">Fuentes y método
+        <small>De dónde salen las tasas</small>
+      </span>
+      <span class="sources-chevron" aria-hidden="true">›</span>
+    </summary>
     <ul>
       <li><strong>Dólar y euro BCV:</strong> tasa oficial del Banco Central de Venezuela, republicada por
         <a href="https://ve.dolarapi.com/v1/dolares/oficial" target="_blank" rel="noopener">DolarApi Venezuela</a>
@@ -168,9 +173,12 @@
         (1 onza troy = 31,1035 g); no es precio de compra de una joyería ni del BCV.</li>
       <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha y su origen.</li>
     </ul>
-  </section>
+  </details>
 </main>
-<footer>Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</footer>
-<script src="./app.js?v=8" defer></script>
+<footer>
+  <p>© <span id="year">2026</span> Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</p>
+  <p>Hecho con <span role="img" aria-label="amor">❤️</span> por Kai y el Ingeniero</p>
+</footer>
+<script src="./app.js?v=9" defer></script>
 </body>
 </html>

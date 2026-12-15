@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE v8 — sin frameworks.
+/* Tasas VE v9 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -57,6 +57,7 @@ document.querySelectorAll("[data-font-btn]").forEach((b) =>
     applyPrefs();
   }));
 applyPrefs();
+$("#year").textContent = new Date().getFullYear();
 
 /* ---------- caché por fuente ---------- */
 function validRecord(r) {
