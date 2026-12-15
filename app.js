@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE v7 — sin frameworks.
+/* Tasas VE v8 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -24,8 +24,7 @@ const CACHE_KEY = "tasas-ve-v2";
 const OLD_CACHE_KEY = "tasas-ve-v1";
 const GRAMS_PER_OZ = 31.1034768;
 let state = loadCache();
-let errors = {};
-let usingCache = false; // última consulta falló (total o parcial) y se usa lo guardado
+let errors = {}; // detalle técnico interno: nunca se muestra al usuario
 let lastConversion = null;
 
 const $ = (s) => document.querySelector(s);
@@ -294,12 +293,14 @@ function renderCard(code) {
     metaEl.textContent = metaText(code, r);
   } else {
     valueEl.textContent = "—";
-    metaEl.textContent = "Sin datos todavía.";
+    metaEl.textContent = errors[code] ? "" : "Sin datos todavía.";
   }
   if (errors[code]) {
     errEl.hidden = false;
-    errEl.textContent = (r ? "No se pudo actualizar; se muestra el último valor válido. " : "No se pudo consultar. ")
-      + "Error: " + errors[code];
+    errEl.classList.toggle("no-data", !r);
+    errEl.textContent = r
+      ? "Último valor válido · no se pudo actualizar ahora"
+      : "Sin datos todavía. Revisa tu conexión y toca Actualizar.";
   } else errEl.hidden = true;
   const derivedEl = card.querySelector("[data-derived]");
   if (derivedEl) derivedEl.textContent = derivedText(code);
@@ -355,21 +356,26 @@ function rateTimestamp(from, to) {
   if (!times.length) return null;
   return new Date(Math.min(...times.map((d) => d.getTime()))).toISOString();
 }
-function latestUpdate() {
-  const times = CODES.map((c) => state[c] && parseDate(state[c].fetchedAt)).filter(Boolean);
-  if (!times.length) return null;
-  return new Date(Math.max(...times.map((d) => d.getTime()))).toISOString();
-}
 function updateOfflineBanner() {
   const banner = $("#offline-banner");
   if (!banner) return;
-  const show = (!navigator.onLine || usingCache) && Object.keys(state).length > 0;
-  banner.hidden = !show;
-  if (show) {
-    const last = latestUpdate();
-    banner.textContent = "Sin conexión · última actualización "
-      + (last ? fmtDateTime(last) : "guardada en este dispositivo");
-  }
+  const failed = CODES.filter((c) => errors[c]);
+  const hasData = Object.keys(state).length > 0;
+  let text = "";
+  if (!navigator.onLine)
+    text = hasData
+      ? "Sin conexión · mostrando las tasas guardadas"
+      : "Sin conexión · revisa tu conexión y toca Actualizar";
+  else if (failed.length === CODES.length)
+    text = hasData
+      ? "No se pudieron actualizar las tasas · mostrando los últimos valores guardados"
+      : "No se pudieron consultar las tasas · revisa tu conexión y toca Actualizar";
+  else if (failed.length)
+    text = failed.every((c) => state[c])
+      ? "Algunas tasas no se pudieron actualizar · se muestra su último valor válido"
+      : "Algunas tasas no se pudieron actualizar";
+  banner.hidden = !text;
+  banner.textContent = text;
 }
 function renderConverter() {
   const amount = parseAmount($("#amount").value);
@@ -425,7 +431,11 @@ function render(statusText) {
   for (const code of CODES) renderCard(code);
   renderConverter();
   updateOfflineBanner();
-  if (statusText) $("#status").textContent = statusText;
+  if (statusText !== undefined) {
+    const statusEl = $("#status");
+    statusEl.textContent = statusText;
+    statusEl.hidden = !statusText;
+  }
 }
 async function refresh() {
   const btn = $("#refresh");
@@ -437,18 +447,19 @@ async function refresh() {
     if (res.status === "fulfilled") {
       state[code] = res.value; delete errors[code]; ok++;
       if (res.value.source === "respaldo") backups++;
-    } else errors[code] = res.reason && res.reason.name === "AbortError"
-      ? "tiempo de espera agotado" : String((res.reason && res.reason.message) || res.reason);
+    } else {
+      errors[code] = res.reason && res.reason.name === "AbortError"
+        ? "tiempo de espera agotado" : String((res.reason && res.reason.message) || res.reason);
+      console.warn("[Tasas VE] No se pudo actualizar", code + ":", errors[code]);
+    }
   });
   if (ok) saveCache();
-  usingCache = ok < CODES.length && Object.keys(state).length > 0;
   const now = fmtDateTime(nowIso());
+  /* Si algo falló, el aviso general ya lo explica: sin línea técnica duplicada. */
   render(ok === CODES.length
     ? "Actualizado: " + now + "." +
-      (backups ? " (" + backups + " fuente(s) de respaldo en uso, indicado en cada tarjeta.)" : "")
-    : ok > 0
-      ? "Actualización parcial (" + ok + " de " + CODES.length + " fuentes): " + now + "."
-      : "Sin conexión con las fuentes; se muestra la última respuesta válida guardada.");
+      (backups ? " Algunas tasas usan su fuente de respaldo, indicado en cada tarjeta." : "")
+    : "");
   btn.disabled = false; btn.textContent = "Actualizar";
 }
 
@@ -492,7 +503,7 @@ $("#share-wa").addEventListener("click", () => {
   window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
 });
 window.addEventListener("offline", () =>
-  render("Estás sin conexión; se muestra la última respuesta válida guardada."));
+  render(""));
 window.addEventListener("online", refresh);
 
 let installPrompt = null;
@@ -524,6 +535,6 @@ if ("serviceWorker" in navigator) {
       .catch(() => {}));
 }
 render(Object.keys(state).length
-  ? "Mostrando la última respuesta guardada mientras se consulta…"
-  : "Consultando fuentes…");
+  ? "Mostrando las tasas guardadas mientras se actualizan…"
+  : "Consultando las tasas…");
 refresh();
