@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE v6 — sin frameworks.
+/* Tasas VE v7 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -396,22 +396,30 @@ function renderConverter() {
     + " · 1 " + SYMBOL[from] + " = " + nf(4, 6).format(rf / rt) + " " + SYMBOL[to]
     + (m ? " · " + m : "");
   lastConversion = { amount, from, to, out, rate: rf / rt, method: m,
+    eq: fmtMoney(amount) + " " + SYMBOL[from] + " = " + fmtOut.format(out) + " " + SYMBOL[to],
     offline: isOfflineFor(from, to), at: rateTimestamp(from, to), fmtOut };
   $("#share-wa").disabled = false;
 }
 function conversionText() {
   const c = lastConversion;
   if (!c) return null;
-  const eq = fmtMoney(c.amount) + " " + SYMBOL[c.from] + " = "
-    + c.fmtOut.format(c.out) + " " + SYMBOL[c.to];
   const rateName = c.method || "tasa de referencia";
   const when = c.at ? fmtDateTime(c.at) : "";
-  const rateLine = "Tasa: 1 " + SYMBOL[c.from] + " = " + nf(4, 6).format(c.rate)
-    + " " + SYMBOL[c.to] + " (" + rateName + ")"
-    + (c.offline
-      ? " · última actualización: " + when
-      : when ? " · " + when : "");
-  return eq + "\n" + rateLine + "\nCalculado con Tasas VE: https://giancarloh.github.io/tasas-ve/";
+  /* Formato de WhatsApp: *negrita* en subtítulos y datos clave,
+     _cursiva_ para la fuente y pocos emojis, sin perder seriedad. */
+  const lines = [
+    "💱 *Tasas VE · Conversión*",
+    "*" + c.eq + "*",
+    "",
+    "📊 *Tasa aplicada:* 1 " + SYMBOL[c.from] + " = *"
+      + nf(4, 6).format(c.rate) + " " + SYMBOL[c.to] + "*",
+    "_Fuente: " + rateName + "_",
+  ];
+  if (when)
+    lines.push("", "🕒 *" + (c.offline ? "Última actualización" : "Fecha")
+      + ":* " + when);
+  lines.push("🔗 Calculado con *Tasas VE*: https://giancarloh.github.io/tasas-ve/");
+  return lines.join("\n");
 }
 function render(statusText) {
   for (const code of CODES) renderCard(code);
@@ -462,9 +470,8 @@ document.querySelectorAll("[data-pair]").forEach((b) =>
   }));
 let copyTimer = null;
 $("#result").addEventListener("click", async () => {
-  const text = conversionText();
-  if (!text) return;
-  const eq = text.split("\n")[0];
+  if (!lastConversion) return;
+  const eq = lastConversion.eq;
   let copied = false;
   try { await navigator.clipboard.writeText(eq); copied = true; } catch {}
   if (!copied) {
