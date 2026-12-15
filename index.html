@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Dólar y euro BCV y peso colombiano (TRM), con conversor. PWA ligera, sin cuentas.">
+<meta name="theme-color" content="#0e5a47">
+<title>Tasas VE — BCV y peso colombiano</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="./icons/icon-192.png">
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <p class="kicker">Venezuela · referencia cambiaria</p>
+    <h1>Tasas VE</h1>
+  </div>
+  <div class="actions">
+    <button id="install" class="btn ghost" hidden>Instalar</button>
+    <button id="refresh" class="btn">Actualizar</button>
+  </div>
+</header>
+<main>
+  <p id="status" class="status" role="status">Consultando fuentes…</p>
+
+  <section class="rates" aria-label="Tasas">
+    <article class="rate" id="card-usd">
+      <div class="rate-head"><span class="code">USD</span><span class="tag">BCV oficial</span></div>
+      <p class="value"><span data-value>—</span> <small>Bs. / dólar</small></p>
+      <p class="meta" data-meta>Sin datos todavía.</p>
+      <p class="error" data-error hidden></p>
+    </article>
+    <article class="rate" id="card-eur">
+      <div class="rate-head"><span class="code">EUR</span><span class="tag">BCV oficial</span></div>
+      <p class="value"><span data-value>—</span> <small>Bs. / euro</small></p>
+      <p class="meta" data-meta>Sin datos todavía.</p>
+      <p class="error" data-error hidden></p>
+    </article>
+    <article class="rate" id="card-cop">
+      <div class="rate-head"><span class="code">COP</span><span class="tag">TRM oficial</span></div>
+      <p class="value"><span data-value>—</span> <small>COP / dólar</small></p>
+      <p class="derived" data-derived>Equivalencia calculada: —</p>
+      <p class="meta" data-meta>Sin datos todavía.</p>
+      <p class="error" data-error hidden></p>
+    </article>
+  </section>
+
+  <section class="converter" aria-label="Conversor">
+    <h2>Conversor</h2>
+    <div class="conv-grid">
+      <label>Monto
+        <input id="amount" type="text" inputmode="decimal" value="100" autocomplete="off">
+      </label>
+      <label>De
+        <select id="from">
+          <option value="USD" selected>USD · dólar</option>
+          <option value="EUR">EUR · euro</option>
+          <option value="COP">COP · peso colombiano</option>
+          <option value="VES">Bs. · bolívar</option>
+        </select>
+      </label>
+      <button id="swap" class="btn ghost swap" type="button" aria-label="Invertir conversión">⇄</button>
+      <label>A
+        <select id="to">
+          <option value="VES" selected>Bs. · bolívar</option>
+          <option value="USD">USD · dólar</option>
+          <option value="EUR">EUR · euro</option>
+          <option value="COP">COP · peso colombiano</option>
+        </select>
+      </label>
+    </div>
+    <p class="result" id="result">—</p>
+    <p class="note" id="conv-note"></p>
+  </section>
+
+  <section class="sources">
+    <h2>Fuentes y método</h2>
+    <ul>
+      <li><strong>Dólar y euro BCV:</strong> tasa oficial del Banco Central de Venezuela, republicada por
+        <a href="https://ve.dolarapi.com/v1/dolares/oficial" target="_blank" rel="noopener">DolarApi Venezuela</a>
+        (no es una API directa del BCV).</li>
+      <li><strong>Peso colombiano:</strong> TRM oficial certificada por la Superintendencia Financiera de Colombia,
+        publicada en <a href="https://www.datos.gov.co/resource/32sa-8pi3.json" target="_blank" rel="noopener">datos.gov.co</a>.</li>
+      <li><strong>Bs. por COP</strong> es una equivalencia calculada (dólar BCV ÷ TRM) y su inversa; no es una cotización oficial COP/VES.</li>
+      <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha.</li>
+    </ul>
+  </section>
+</main>
+<footer>Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</footer>
+<script src="./app.js" defer></script>
+</body>
+</html>
