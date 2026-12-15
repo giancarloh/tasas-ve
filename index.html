@@ -1,14 +1,28 @@
 <!doctype html>
-<html lang="es">
+<html lang="es" data-theme="light" data-font="m">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Dólar y euro BCV y peso colombiano (TRM), con conversor. PWA ligera, sin cuentas.">
-<meta name="theme-color" content="#0e5a47">
-<title>Tasas VE — BCV y peso colombiano</title>
+<meta name="description" content="Dólar y euro BCV, peso colombiano, USDT P2P y oro, con conversor y fuentes de respaldo. PWA ligera, sin cuentas.">
+<meta name="theme-color" id="theme-color" content="#0b4f3a">
+<title>Tasas VE — BCV, peso, USDT y oro</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
+<script>
+/* Tema y tamaño antes del primer pintado: sin flash. */
+(function () {
+  try {
+    var t = localStorage.getItem("tasas-ve-theme");
+    if (t !== "light" && t !== "dark")
+      t = matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+    document.documentElement.dataset.theme = t;
+    var f = localStorage.getItem("tasas-ve-font");
+    if (f === "s" || f === "m" || f === "l") document.documentElement.dataset.font = f;
+    document.getElementById("theme-color").content = t === "dark" ? "#0d1512" : "#0b4f3a";
+  } catch (e) {}
+})();
+</script>
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
@@ -22,25 +36,52 @@
     <button id="refresh" class="btn">Actualizar</button>
   </div>
 </header>
+
+<div class="prefs" aria-label="Preferencias de lectura">
+  <div class="seg" role="group" aria-label="Tema">
+    <button type="button" data-theme-btn="light" aria-pressed="false">Claro</button>
+    <button type="button" data-theme-btn="dark" aria-pressed="false">Oscuro</button>
+  </div>
+  <div class="seg" role="group" aria-label="Tamaño de letra">
+    <button type="button" data-font-btn="s" aria-pressed="false" title="Letra pequeña">A−</button>
+    <button type="button" data-font-btn="m" aria-pressed="false" title="Letra normal">A</button>
+    <button type="button" data-font-btn="l" aria-pressed="false" title="Letra grande">A+</button>
+  </div>
+</div>
+
 <main>
   <p id="status" class="status" role="status">Consultando fuentes…</p>
 
   <section class="rates" aria-label="Tasas">
     <article class="rate" id="card-usd">
-      <div class="rate-head"><span class="code">USD</span><span class="tag">BCV oficial</span></div>
+      <div class="rate-head"><span class="code">USD</span><span class="tag" data-tag>BCV oficial</span></div>
       <p class="value"><span data-value>—</span> <small>Bs. / dólar</small></p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
     </article>
     <article class="rate" id="card-eur">
-      <div class="rate-head"><span class="code">EUR</span><span class="tag">BCV oficial</span></div>
+      <div class="rate-head"><span class="code">EUR</span><span class="tag" data-tag>BCV oficial</span></div>
       <p class="value"><span data-value>—</span> <small>Bs. / euro</small></p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
     </article>
     <article class="rate" id="card-cop">
-      <div class="rate-head"><span class="code">COP</span><span class="tag">TRM oficial</span></div>
+      <div class="rate-head"><span class="code">COP</span><span class="tag" data-tag>TRM oficial</span></div>
       <p class="value"><span data-value>—</span> <small>COP / dólar</small></p>
+      <p class="derived" data-derived>Equivalencia calculada: —</p>
+      <p class="meta" data-meta>Sin datos todavía.</p>
+      <p class="error" data-error hidden></p>
+    </article>
+    <article class="rate" id="card-usdt">
+      <div class="rate-head"><span class="code">USDT</span><span class="tag" data-tag>P2P · mediana</span></div>
+      <p class="value"><span data-value>—</span> <small>Bs. / USDT</small></p>
+      <p class="derived" data-derived>Compra y venta P2P: —</p>
+      <p class="meta" data-meta>Sin datos todavía.</p>
+      <p class="error" data-error hidden></p>
+    </article>
+    <article class="rate gold" id="card-xau">
+      <div class="rate-head"><span class="code">ORO</span><span class="tag gold-tag" data-tag>Spot XAU</span></div>
+      <p class="value"><span data-value>—</span> <small>US$ / onza troy</small></p>
       <p class="derived" data-derived>Equivalencia calculada: —</p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
@@ -55,9 +96,11 @@
       </label>
       <label>De
         <select id="from">
-          <option value="USD" selected>USD · dólar</option>
-          <option value="EUR">EUR · euro</option>
+          <option value="USD" selected>USD · dólar BCV</option>
+          <option value="EUR">EUR · euro BCV</option>
           <option value="COP">COP · peso colombiano</option>
+          <option value="USDT">USDT · P2P</option>
+          <option value="XAU">Oro · por gramo</option>
           <option value="VES">Bs. · bolívar</option>
         </select>
       </label>
@@ -65,9 +108,11 @@
       <label>A
         <select id="to">
           <option value="VES" selected>Bs. · bolívar</option>
-          <option value="USD">USD · dólar</option>
-          <option value="EUR">EUR · euro</option>
+          <option value="USD">USD · dólar BCV</option>
+          <option value="EUR">EUR · euro BCV</option>
           <option value="COP">COP · peso colombiano</option>
+          <option value="USDT">USDT · P2P</option>
+          <option value="XAU">Oro · por gramo</option>
         </select>
       </label>
     </div>
@@ -80,11 +125,23 @@
     <ul>
       <li><strong>Dólar y euro BCV:</strong> tasa oficial del Banco Central de Venezuela, republicada por
         <a href="https://ve.dolarapi.com/v1/dolares/oficial" target="_blank" rel="noopener">DolarApi Venezuela</a>
-        (no es una API directa del BCV).</li>
+        (no es una API directa del BCV). Si DolarApi falla, se usa como
+        <em>fuente de respaldo</em> <a href="https://datos.cromstudio.com.ve/tasa" target="_blank" rel="noopener">Crom Studio</a>,
+        que republica la tasa BCV con su fecha valor; la tarjeta lo indica cuando ocurre.</li>
       <li><strong>Peso colombiano:</strong> TRM oficial certificada por la Superintendencia Financiera de Colombia,
-        publicada en <a href="https://www.datos.gov.co/resource/32sa-8pi3.json" target="_blank" rel="noopener">datos.gov.co</a>.</li>
+        publicada en <a href="https://www.datos.gov.co/resource/32sa-8pi3.json" target="_blank" rel="noopener">datos.gov.co</a>.
+        Si falla, el respaldo es <a href="https://open.er-api.com/v6/latest/USD" target="_blank" rel="noopener">open.er-api.com</a>:
+        es una tasa de mercado, <strong>no la TRM oficial</strong>, y la tarjeta lo etiqueta como tal.</li>
       <li><strong>Bs. por COP</strong> es una equivalencia calculada (dólar BCV ÷ TRM) y su inversa; no es una cotización oficial COP/VES.</li>
-      <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha.</li>
+      <li><strong>USDT:</strong> precio P2P en bolívares. Fuente: <a href="https://criptoya.com" target="_blank" rel="noopener">CriptoYa</a>;
+        se muestra la mediana de los precios totales de compra (ask) entre mercados y la mediana de venta (bid).
+        Si CriptoYa falla, el respaldo aproximado es el dólar paralelo de
+        <a href="https://yadio.io" target="_blank" rel="noopener">Yadio</a> (no es USDT P2P) y se etiqueta como tal.
+        Es un precio de mercado P2P, no una tasa oficial.</li>
+      <li><strong>Oro:</strong> spot XAU en US$ por onza troy de
+        <a href="https://api.gold-api.com/price/XAU" target="_blank" rel="noopener">gold-api.com</a>. Bs. por onza y por gramo son equivalencias calculadas con el dólar BCV
+        (1 onza troy = 31,1035 g); no es precio de compra de una joyería ni del BCV.</li>
+      <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha y su origen.</li>
     </ul>
   </section>
 </main>

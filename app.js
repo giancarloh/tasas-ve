@@ -1,14 +1,28 @@
 "use strict";
-/* Tasas VE — USD/EUR BCV vía DolarApi (republica la tasa oficial del BCV)
-   y TRM oficial del peso colombiano vía datos.gov.co. Sin frameworks. */
-const ENDPOINTS = {
+/* Tasas VE v2 — sin frameworks.
+   USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
+   COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
+   USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
+   Yadio (dólar paralelo), porque USDT Hoy no permite CORS.
+   Oro spot XAU: gold-api.com (goldprice.dev no permite CORS; queda
+   como intento de respaldo). Cada tarjeta guarda su última respuesta
+   válida y su origen (primaria o respaldo). */
+const URLS = {
   usd: "https://ve.dolarapi.com/v1/dolares/oficial",
   eur: "https://ve.dolarapi.com/v1/euros/oficial",
+  bcvBackup: "https://datos.cromstudio.com.ve/tasa",
   cop: "https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde%20DESC",
+  copBackup: "https://open.er-api.com/v6/latest/USD",
+  usdt: "https://criptoya.com/api/usdt/ves/1",
+  usdtBackup: "https://api.yadio.io/convert/1/USD/VES",
+  xau: "https://api.gold-api.com/price/XAU",
+  xauBackup: "https://api.goldprice.dev/v1/spot/XAU-USD-SPOT",
 };
-const CACHE_KEY = "tasas-ve-v1";
-const LABELS = { usd: "Dólar BCV", eur: "Euro BCV", cop: "TRM del peso" };
-let state = loadCache(); // {usd:{value,sourceDate,until,fetchedAt},...}
+const CODES = ["usd", "eur", "cop", "usdt", "xau"];
+const CACHE_KEY = "tasas-ve-v2";
+const OLD_CACHE_KEY = "tasas-ve-v1";
+const GRAMS_PER_OZ = 31.1034768;
+let state = loadCache();
 let errors = {};
 
 const $ = (s) => document.querySelector(s);
@@ -17,20 +31,56 @@ const nf = (min, max) => new Intl.NumberFormat("es-VE", {
 const fmtRate = (n) => nf(4, 4).format(n);
 const fmtMoney = (n) => nf(2, 2).format(n);
 
+/* ---------- preferencias: tema y tamaño de letra ---------- */
+function applyPrefs() {
+  const theme = document.documentElement.dataset.theme;
+  const font = document.documentElement.dataset.font;
+  document.querySelectorAll("[data-theme-btn]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.themeBtn === theme)));
+  document.querySelectorAll("[data-font-btn]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.fontBtn === font)));
+  const meta = document.getElementById("theme-color");
+  if (meta) meta.content = theme === "dark" ? "#0d1512" : "#0b4f3a";
+}
+document.querySelectorAll("[data-theme-btn]").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.documentElement.dataset.theme = b.dataset.themeBtn;
+    try { localStorage.setItem("tasas-ve-theme", b.dataset.themeBtn); } catch {}
+    applyPrefs();
+  }));
+document.querySelectorAll("[data-font-btn]").forEach((b) =>
+  b.addEventListener("click", () => {
+    document.documentElement.dataset.font = b.dataset.fontBtn;
+    try { localStorage.setItem("tasas-ve-font", b.dataset.fontBtn); } catch {}
+    applyPrefs();
+  }));
+applyPrefs();
+
+/* ---------- caché por fuente ---------- */
+function validRecord(r) {
+  return r && Number.isFinite(r.value) && r.value > 0;
+}
 function loadCache() {
+  const out = {};
   try {
     const raw = JSON.parse(localStorage.getItem(CACHE_KEY) || "{}");
-    const out = {};
-    for (const k of Object.keys(ENDPOINTS)) {
-      const r = raw[k];
-      if (r && Number.isFinite(r.value) && r.value > 0) out[k] = r;
+    for (const k of CODES) if (validRecord(raw[k])) out[k] = raw[k];
+    if (!Object.keys(out).length) { // migración desde la v1
+      const old = JSON.parse(localStorage.getItem(OLD_CACHE_KEY) || "{}");
+      for (const k of ["usd", "eur", "cop"]) {
+        if (validRecord(old[k]))
+          out[k] = { ...old[k], source: "primaria",
+                     sourceName: k === "cop" ? "datos.gov.co (TRM)" : "DolarApi" };
+      }
     }
-    return out;
-  } catch { return {}; }
+  } catch {}
+  return out;
 }
 function saveCache() {
   try { localStorage.setItem(CACHE_KEY, JSON.stringify(state)); } catch {}
 }
+
+/* ---------- fechas y red ---------- */
 function parseDate(s) {
   if (!s) return null;
   const d = new Date(s);
@@ -50,7 +100,6 @@ function fmtDateTime(s) {
     day: "numeric", month: "short", hour: "numeric", minute: "2-digit",
   }).format(d);
 }
-
 async function fetchJson(url) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12000);
@@ -65,24 +114,162 @@ function positive(raw, what) {
   if (!Number.isFinite(n) || n <= 0) throw new Error("valor no válido para " + what);
   return n;
 }
-async function fetchOne(code) {
-  const data = await fetchJson(ENDPOINTS[code]);
-  const fetchedAt = new Date().toISOString();
-  if (code === "cop") {
+function median(nums) {
+  const a = nums.filter((n) => Number.isFinite(n) && n > 0).sort((x, y) => x - y);
+  if (!a.length) return null;
+  const mid = Math.floor(a.length / 2);
+  return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
+}
+const nowIso = () => new Date().toISOString();
+
+/* ---------- fuentes con respaldo ---------- */
+async function fetchBcv(code) { // code: usd | eur
+  try {
+    const data = await fetchJson(URLS[code]);
+    return { value: positive(data && data.promedio, code === "usd" ? "el dólar BCV" : "el euro BCV"),
+             sourceDate: (data && data.fechaActualizacion) || null, until: null,
+             source: "primaria", sourceName: "DolarApi", fetchedAt: nowIso() };
+  } catch (primaryError) {
+    const data = await fetchJson(URLS.bcvBackup);
+    const key = code === "usd" ? "USD" : "EUR";
+    return { value: positive(data && data.tasas && data.tasas[key], "el respaldo BCV"),
+             sourceDate: (data && data.actualizado_el) || null,
+             fechaValor: (data && data.fecha_valor) || null, until: null,
+             source: "respaldo", sourceName: "Crom Studio (respaldo BCV)",
+             fetchedAt: nowIso() };
+  }
+}
+async function fetchCop() {
+  try {
+    const data = await fetchJson(URLS.cop);
     const first = Array.isArray(data) ? data[0] : null;
     if (!first) throw new Error("datos.gov.co no devolvió la TRM");
     return { value: positive(first.valor, "la TRM"),
              sourceDate: first.vigenciadesde || null,
-             until: first.vigenciahasta || null, fetchedAt };
+             until: first.vigenciahasta || null,
+             source: "primaria", sourceName: "datos.gov.co (TRM oficial)",
+             fetchedAt: nowIso() };
+  } catch (primaryError) {
+    const data = await fetchJson(URLS.copBackup);
+    return { value: positive(data && data.rates && data.rates.COP, "el respaldo COP"),
+             sourceDate: (data && data.time_last_update_utc) || null, until: null,
+             source: "respaldo",
+             sourceName: "open.er-api.com (respaldo de mercado, no TRM oficial)",
+             fetchedAt: nowIso() };
   }
-  return { value: positive(data && data.promedio, LABELS[code]),
-           sourceDate: (data && data.fechaActualizacion) || null,
-           until: null, fetchedAt };
 }
+async function fetchUsdt() {
+  try {
+    const data = await fetchJson(URLS.usdt);
+    const markets = Object.values(data || {}).filter((m) => m && typeof m === "object");
+    const ask = median(markets.map((m) => Number(m.totalAsk)));
+    const bid = median(markets.map((m) => Number(m.totalBid)));
+    if (!ask) throw new Error("CriptoYa no devolvió precios USDT/VES");
+    const times = markets.map((m) => Number(m.time)).filter((t) => t > 0);
+    return { value: ask, ask, bid,
+             markets: markets.filter((m) => Number(m.totalAsk) > 0).length,
+             sourceDate: times.length ? new Date(Math.max(...times) * 1000).toISOString() : null,
+             source: "primaria", sourceName: "CriptoYa", fetchedAt: nowIso() };
+  } catch (primaryError) {
+    /* Respaldo aproximado y etiquetado: Yadio da el dólar paralelo
+       USD/VES (USDT Hoy no permite CORS desde el navegador). */
+    const data = await fetchJson(URLS.usdtBackup);
+    const rate = positive(data && data.rate, "el respaldo USDT");
+    return { value: rate, ask: rate, bid: null, markets: 0,
+             sourceDate: data && data.timestamp
+               ? new Date(Number(data.timestamp)).toISOString() : null,
+             source: "respaldo",
+             sourceName: "Yadio, dólar paralelo (respaldo aproximado, no USDT P2P)",
+             fetchedAt: nowIso() };
+  }
+}
+async function fetchGold() {
+  try {
+    const data = await fetchJson(URLS.xau);
+    return { value: positive(data && data.price, "el oro spot"),
+             sourceDate: (data && data.updatedAt) || null, delayedMinutes: 0,
+             source: "primaria", sourceName: "gold-api.com", fetchedAt: nowIso() };
+  } catch (primaryError) {
+    const data = await fetchJson(URLS.xauBackup);
+    return { value: positive(data && data.price, "el respaldo de oro"),
+             sourceDate: (data && data.computed_at) || null,
+             delayedMinutes: Number.isFinite(Number(data && data.delayed_minutes))
+               ? Number(data.delayed_minutes) : 15,
+             source: "respaldo", sourceName: "goldprice.dev (respaldo)",
+             fetchedAt: nowIso() };
+  }
+}
+const FETCHERS = {
+  usd: () => fetchBcv("usd"),
+  eur: () => fetchBcv("eur"),
+  cop: fetchCop,
+  usdt: fetchUsdt,
+  xau: fetchGold,
+};
 
+/* ---------- derivados ---------- */
 function bsPerCop() {
   if (!state.usd || !state.cop) return null;
   return state.usd.value / state.cop.value;
+}
+function bsPerGramGold() {
+  if (!state.xau || !state.usd) return null;
+  return state.xau.value * state.usd.value / GRAMS_PER_OZ;
+}
+
+/* ---------- tarjetas ---------- */
+const TAGS = {
+  usd: (r) => r && r.source === "respaldo" ? "BCV · respaldo" : "BCV oficial",
+  eur: (r) => r && r.source === "respaldo" ? "BCV · respaldo" : "BCV oficial",
+  cop: (r) => r && r.source === "respaldo" ? "Respaldo mercado" : "TRM oficial",
+  usdt: (r) => r && r.source === "respaldo" ? "P2P · respaldo" : "P2P · mediana",
+  xau: (r) => r && r.source === "respaldo" ? "Spot · respaldo" : "Spot XAU",
+};
+function metaText(code, r) {
+  const parts = [];
+  if (code === "cop" && r.source !== "respaldo")
+    parts.push("Vigencia: " + fmtDate(r.sourceDate) + (r.until ? " al " + fmtDate(r.until) : ""));
+  else if ((code === "usd" || code === "eur") && r.fechaValor)
+    parts.push("Fecha valor BCV: " + r.fechaValor);
+  else if (code === "xau")
+    parts.push("Spot: " + fmtDateTime(r.sourceDate) +
+      (r.delayedMinutes ? " · retraso ~" + r.delayedMinutes + " min" : ""));
+  else if (r.sourceDate)
+    parts.push("Fecha de la fuente: " +
+      (code === "usdt" || r.source === "respaldo" ? fmtDateTime(r.sourceDate) : fmtDate(r.sourceDate)));
+  if (r.sourceName) parts.push("Fuente: " + r.sourceName);
+  parts.push("Consultado: " + fmtDateTime(r.fetchedAt));
+  return parts.join(" · ");
+}
+function derivedText(code) {
+  if (code === "cop") {
+    const b = bsPerCop();
+    return b
+      ? "Equivalencia calculada: 1 COP = " + nf(4, 6).format(b) + " Bs. · 1 Bs. = "
+        + nf(2, 4).format(1 / b) + " COP"
+      : "Equivalencia calculada: pendiente del dólar BCV y el peso.";
+  }
+  if (code === "usdt") {
+    const r = state.usdt;
+    if (!r) return "Compra y venta P2P: —";
+    let t = "Compra (ask) " + fmtMoney(r.ask) + " Bs.";
+    if (r.bid) t += " · Venta (bid) " + fmtMoney(r.bid) + " Bs.";
+    if (r.markets) t += " · mediana de " + r.markets + " mercados";
+    if (state.usd) {
+      const gap = (r.ask / state.usd.value - 1) * 100;
+      t += " · brecha vs BCV: " + (gap >= 0 ? "+" : "") + nf(1, 1).format(gap) + " %";
+    }
+    return t;
+  }
+  if (code === "xau") {
+    const r = state.xau;
+    if (!r) return "Equivalencia calculada: —";
+    if (!state.usd) return "Equivalencia en Bs. pendiente del dólar BCV.";
+    const perOz = r.value * state.usd.value;
+    return "Calculado con BCV: " + fmtMoney(perOz) + " Bs. / onza troy · "
+      + fmtMoney(bsPerGramGold()) + " Bs. / gramo";
+  }
+  return null;
 }
 function renderCard(code) {
   const card = $("#card-" + code);
@@ -90,13 +277,11 @@ function renderCard(code) {
   const valueEl = card.querySelector("[data-value]");
   const metaEl = card.querySelector("[data-meta]");
   const errEl = card.querySelector("[data-error]");
+  card.querySelector("[data-tag]").textContent = TAGS[code](r);
   if (r) {
-    valueEl.textContent = code === "cop" ? fmtMoney(r.value) : fmtRate(r.value);
-    let meta = code === "cop"
-      ? "Vigencia: " + fmtDate(r.sourceDate) + (r.until ? " al " + fmtDate(r.until) : "")
-      : "Fecha de la fuente: " + fmtDate(r.sourceDate);
-    meta += " · Consultado: " + fmtDateTime(r.fetchedAt);
-    metaEl.textContent = meta;
+    valueEl.textContent = (code === "cop" || code === "xau" || code === "usdt")
+      ? fmtMoney(r.value) : fmtRate(r.value);
+    metaEl.textContent = metaText(code, r);
   } else {
     valueEl.textContent = "—";
     metaEl.textContent = "Sin datos todavía.";
@@ -106,22 +291,37 @@ function renderCard(code) {
     errEl.textContent = (r ? "No se pudo actualizar; se muestra el último valor válido. " : "No se pudo consultar. ")
       + "Error: " + errors[code];
   } else errEl.hidden = true;
-  if (code === "cop") {
-    const b = bsPerCop();
-    card.querySelector("[data-derived]").textContent = b
-      ? "Equivalencia calculada: 1 COP = " + nf(4, 6).format(b) + " Bs. · 1 Bs. = "
-        + nf(2, 4).format(1 / b) + " COP"
-      : "Equivalencia calculada: pendiente del dólar BCV y la TRM.";
-  }
+  const derivedEl = card.querySelector("[data-derived]");
+  if (derivedEl) derivedEl.textContent = derivedText(code);
 }
+
+/* ---------- conversor ---------- */
 function rateToBs(cur) {
   if (cur === "VES") return 1;
   if (cur === "USD") return state.usd ? state.usd.value : null;
   if (cur === "EUR") return state.eur ? state.eur.value : null;
   if (cur === "COP") return bsPerCop();
+  if (cur === "USDT") return state.usdt ? state.usdt.ask : null;
+  if (cur === "XAU") return bsPerGramGold(); // por gramo
   return null;
 }
-const SYMBOL = { VES: "Bs.", USD: "US$", EUR: "€", COP: "COP" };
+const SYMBOL = { VES: "Bs.", USD: "US$", EUR: "€", COP: "COP", USDT: "USDT", XAU: "g de oro" };
+function methodNote(from, to) {
+  const notes = [];
+  if (from === "COP" || to === "COP")
+    notes.push(state.cop && state.cop.source === "respaldo"
+      ? "equivalencia calculada vía dólar BCV y respaldo de mercado COP (no TRM oficial)"
+      : "equivalencia calculada vía dólar BCV y TRM");
+  if (from === "USDT" || to === "USDT")
+    notes.push(state.usdt && state.usdt.source === "respaldo"
+      ? "respaldo aproximado: dólar paralelo Yadio, no USDT P2P"
+      : "USDT P2P, mediana de compra (ask)");
+  if (from === "XAU" || to === "XAU")
+    notes.push("oro calculado: spot XAU × dólar BCV ÷ 31,1035 g/onza");
+  if (!notes.length && (from === "USD" || from === "EUR" || to === "USD" || to === "EUR"))
+    notes.push("tasa BCV");
+  return notes.join(" · ");
+}
 function parseAmount(s) {
   const clean = String(s).trim().replace(/\s/g, "")
     .replace(/\.(?=\d{3}(\D|$))/g, "").replace(",", ".");
@@ -140,33 +340,38 @@ function renderConverter() {
     return;
   }
   const out = amount * rf / rt;
-  result.textContent = fmtMoney(amount) + " " + SYMBOL[from] + " = " + fmtMoney(out) + " " + SYMBOL[to];
+  const fmtOut = (to === "XAU" || from === "XAU") ? nf(2, 4) : nf(2, 2);
+  result.textContent = fmtMoney(amount) + " " + SYMBOL[from] + " = "
+    + fmtOut.format(out) + " " + SYMBOL[to];
+  const m = methodNote(from, to);
   note.textContent = "1 " + SYMBOL[from] + " = " + nf(4, 6).format(rf / rt) + " " + SYMBOL[to]
-    + ((from === "COP" || to === "COP") ? " · equivalencia calculada vía dólar BCV y TRM" : " · tasa BCV");
+    + (m ? " · " + m : "");
 }
 function render(statusText) {
-  for (const code of Object.keys(ENDPOINTS)) renderCard(code);
+  for (const code of CODES) renderCard(code);
   renderConverter();
   if (statusText) $("#status").textContent = statusText;
 }
 async function refresh() {
   const btn = $("#refresh");
   btn.disabled = true; btn.textContent = "Actualizando…";
-  const codes = Object.keys(ENDPOINTS);
-  const results = await Promise.allSettled(codes.map(fetchOne));
-  let ok = 0;
+  const results = await Promise.allSettled(CODES.map((c) => FETCHERS[c]()));
+  let ok = 0, backups = 0;
   results.forEach((res, i) => {
-    const code = codes[i];
-    if (res.status === "fulfilled") { state[code] = res.value; delete errors[code]; ok++; }
-    else errors[code] = res.reason && res.reason.name === "AbortError"
+    const code = CODES[i];
+    if (res.status === "fulfilled") {
+      state[code] = res.value; delete errors[code]; ok++;
+      if (res.value.source === "respaldo") backups++;
+    } else errors[code] = res.reason && res.reason.name === "AbortError"
       ? "tiempo de espera agotado" : String((res.reason && res.reason.message) || res.reason);
   });
   if (ok) saveCache();
-  const now = fmtDateTime(new Date().toISOString());
-  render(ok === codes.length
-    ? "Actualizado: " + now + "."
+  const now = fmtDateTime(nowIso());
+  render(ok === CODES.length
+    ? "Actualizado: " + now + "." +
+      (backups ? " (" + backups + " fuente(s) de respaldo en uso, indicado en cada tarjeta.)" : "")
     : ok > 0
-      ? "Actualización parcial (" + ok + " de " + codes.length + " fuentes): " + now + "."
+      ? "Actualización parcial (" + ok + " de " + CODES.length + " fuentes): " + now + "."
       : "Sin conexión con las fuentes; se muestra la última respuesta válida guardada.");
   btn.disabled = false; btn.textContent = "Actualizar";
 }

@@ -1,7 +1,9 @@
 "use strict";
-/* Shell offline de Tasas VE. Las APIs nunca se cachean aquí:
-   la última respuesta válida vive en localStorage (app.js). */
-const CACHE = "tasas-ve-shell-v1";
+/* Shell offline de Tasas VE v2. Las APIs nunca se cachean aquí:
+   la última respuesta válida vive en localStorage (app.js).
+   Red primero para que una PWA instalada reciba la versión nueva;
+   la caché solo entra sin conexión. */
+const CACHE = "tasas-ve-shell-v2";
 const SHELL = [
   "./", "./index.html", "./styles.css", "./app.js",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
@@ -19,25 +21,17 @@ self.addEventListener("activate", (e) => {
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (e.request.mode === "navigate") {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put("./index.html", copy));
-          return res;
-        })
-        .catch(() => caches.match("./index.html"))
-    );
-    return;
-  }
   e.respondWith(
-    caches.match(e.request).then((hit) => hit || fetch(e.request).then((res) => {
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then((c) => c.put(e.request, copy));
-      }
-      return res;
-    }))
+    fetch(e.request)
+      .then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((c) => c.put(
+            e.request.mode === "navigate" ? "./index.html" : e.request, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(
+        e.request.mode === "navigate" ? "./index.html" : e.request))
   );
 });
