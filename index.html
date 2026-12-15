@@ -23,7 +23,7 @@
   } catch (e) {}
 })();
 </script>
-<link rel="stylesheet" href="./styles.css">
+<link rel="stylesheet" href="./styles.css?v=4">
 </head>
 <body>
 <header class="top">
@@ -139,13 +139,15 @@
         <a href="https://yadio.io" target="_blank" rel="noopener">Yadio</a> (no es USDT P2P) y se etiqueta como tal.
         Es un precio de mercado P2P, no una tasa oficial.</li>
       <li><strong>Oro:</strong> spot XAU en US$ por onza troy de
-        <a href="https://api.gold-api.com/price/XAU" target="_blank" rel="noopener">gold-api.com</a>. Bs. por onza y por gramo son equivalencias calculadas con el dólar BCV
+        <a href="https://api.gold-api.com/price/XAU" target="_blank" rel="noopener">gold-api.com</a>;
+        si falla, el respaldo es <a href="https://yadio.io" target="_blank" rel="noopener">Yadio</a> (XAU/USD).
+        Bs. por onza y por gramo son equivalencias calculadas con el dólar BCV
         (1 onza troy = 31,1035 g); no es precio de compra de una joyería ni del BCV.</li>
       <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha y su origen.</li>
     </ul>
   </section>
 </main>
 <footer>Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</footer>
-<script src="./app.js" defer></script>
+<script src="./app.js?v=4" defer></script>
 </body>
 </html>

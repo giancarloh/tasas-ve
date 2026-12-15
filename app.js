@@ -1,11 +1,12 @@
 "use strict";
-/* Tasas VE v2 — sin frameworks.
+/* Tasas VE v4 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
    Yadio (dólar paralelo), porque USDT Hoy no permite CORS.
-   Oro spot XAU: gold-api.com (goldprice.dev no permite CORS; queda
-   como intento de respaldo). Cada tarjeta guarda su última respuesta
+   Oro spot XAU: gold-api.com; respaldo Yadio XAU/USD (goldprice.dev
+   no envía CORS y se retiró). Peticiones simples sin cabeceras extra
+   para no disparar preflight CORS. Cada tarjeta guarda su última respuesta
    válida y su origen (primaria o respaldo). */
 const URLS = {
   usd: "https://ve.dolarapi.com/v1/dolares/oficial",
@@ -16,7 +17,7 @@ const URLS = {
   usdt: "https://criptoya.com/api/usdt/ves/1",
   usdtBackup: "https://api.yadio.io/convert/1/USD/VES",
   xau: "https://api.gold-api.com/price/XAU",
-  xauBackup: "https://api.goldprice.dev/v1/spot/XAU-USD-SPOT",
+  xauBackup: "https://api.yadio.io/convert/1/XAU/USD",
 };
 const CODES = ["usd", "eur", "cop", "usdt", "xau"];
 const CACHE_KEY = "tasas-ve-v2";
@@ -104,7 +105,7 @@ async function fetchJson(url) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 12000);
   try {
-    const res = await fetch(url, { signal: ctl.signal, headers: { accept: "application/json" } });
+    const res = await fetch(url, { signal: ctl.signal });
     if (!res.ok) throw new Error("HTTP " + res.status);
     return await res.json();
   } finally { clearTimeout(timer); }
@@ -121,6 +122,13 @@ function median(nums) {
   return a.length % 2 ? a[mid] : (a[mid - 1] + a[mid]) / 2;
 }
 const nowIso = () => new Date().toISOString();
+function errText(e) {
+  return e && e.name === "AbortError" ? "tiempo de espera agotado"
+    : String((e && e.message) || e);
+}
+function combined(primary, backup) {
+  return new Error("primaria: " + errText(primary) + "; respaldo: " + errText(backup));
+}
 
 /* ---------- fuentes con respaldo ---------- */
 async function fetchBcv(code) { // code: usd | eur
@@ -130,7 +138,7 @@ async function fetchBcv(code) { // code: usd | eur
              sourceDate: (data && data.fechaActualizacion) || null, until: null,
              source: "primaria", sourceName: "DolarApi", fetchedAt: nowIso() };
   } catch (primaryError) {
-    const data = await fetchJson(URLS.bcvBackup);
+    const data = await fetchJson(URLS.bcvBackup).catch((e) => { throw combined(primaryError, e); });
     const key = code === "usd" ? "USD" : "EUR";
     return { value: positive(data && data.tasas && data.tasas[key], "el respaldo BCV"),
              sourceDate: (data && data.actualizado_el) || null,
@@ -150,7 +158,7 @@ async function fetchCop() {
              source: "primaria", sourceName: "datos.gov.co (TRM oficial)",
              fetchedAt: nowIso() };
   } catch (primaryError) {
-    const data = await fetchJson(URLS.copBackup);
+    const data = await fetchJson(URLS.copBackup).catch((e) => { throw combined(primaryError, e); });
     return { value: positive(data && data.rates && data.rates.COP, "el respaldo COP"),
              sourceDate: (data && data.time_last_update_utc) || null, until: null,
              source: "respaldo",
@@ -173,7 +181,7 @@ async function fetchUsdt() {
   } catch (primaryError) {
     /* Respaldo aproximado y etiquetado: Yadio da el dólar paralelo
        USD/VES (USDT Hoy no permite CORS desde el navegador). */
-    const data = await fetchJson(URLS.usdtBackup);
+    const data = await fetchJson(URLS.usdtBackup).catch((e) => { throw combined(primaryError, e); });
     const rate = positive(data && data.rate, "el respaldo USDT");
     return { value: rate, ask: rate, bid: null, markets: 0,
              sourceDate: data && data.timestamp
@@ -190,12 +198,12 @@ async function fetchGold() {
              sourceDate: (data && data.updatedAt) || null, delayedMinutes: 0,
              source: "primaria", sourceName: "gold-api.com", fetchedAt: nowIso() };
   } catch (primaryError) {
-    const data = await fetchJson(URLS.xauBackup);
-    return { value: positive(data && data.price, "el respaldo de oro"),
-             sourceDate: (data && data.computed_at) || null,
-             delayedMinutes: Number.isFinite(Number(data && data.delayed_minutes))
-               ? Number(data.delayed_minutes) : 15,
-             source: "respaldo", sourceName: "goldprice.dev (respaldo)",
+    const data = await fetchJson(URLS.xauBackup).catch((e) => { throw combined(primaryError, e); });
+    return { value: positive(data && data.rate, "el respaldo de oro"),
+             sourceDate: data && data.timestamp
+               ? new Date(Number(data.timestamp)).toISOString() : null,
+             delayedMinutes: 0,
+             source: "respaldo", sourceName: "Yadio XAU/USD (respaldo)",
              fetchedAt: nowIso() };
   }
 }
@@ -399,8 +407,22 @@ $("#install").addEventListener("click", async () => {
   installPrompt = null; $("#install").hidden = true;
 });
 if ("serviceWorker" in navigator) {
+  /* Si un SW nuevo toma el control, recargar una vez para no mezclar
+     index nuevo con app.js/styles.css viejos de la caché anterior. */
+  let reloading = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (reloading) return;
+    try {
+      if (sessionStorage.getItem("tasas-ve-sw-reloaded")) return;
+      sessionStorage.setItem("tasas-ve-sw-reloaded", "1");
+    } catch {}
+    reloading = true;
+    location.reload();
+  });
   window.addEventListener("load", () =>
-    navigator.serviceWorker.register("./sw.js").catch(() => {}));
+    navigator.serviceWorker.register("./sw.js")
+      .then((reg) => reg.update())
+      .catch(() => {}));
 }
 render(Object.keys(state).length
   ? "Mostrando la última respuesta guardada mientras se consulta…"

@@ -31,8 +31,9 @@ Cada tarjeta indica la fuente usada; si entra el respaldo, lo etiqueta.
   bloquea.
   Es un precio de mercado P2P, no una tasa oficial.
 - **Oro:** spot XAU en US$ por onza troy de gold-api.com
-  (`https://api.gold-api.com/price/XAU`). goldprice.dev no envía
-  cabeceras CORS; queda solo como intento de respaldo. Bs. por onza y por gramo son equivalencias calculadas con
+  (`https://api.gold-api.com/price/XAU`), con respaldo Yadio XAU/USD
+  (`https://api.yadio.io/convert/1/XAU/USD`, con CORS). goldprice.dev se
+  retiró: no envía cabeceras CORS. Bs. por onza y por gramo son equivalencias calculadas con
   el dólar BCV (1 onza troy = 31,1035 g).
 
 La última respuesta válida de cada fuente, con su origen, se guarda en el
