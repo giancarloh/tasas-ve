@@ -425,7 +425,7 @@ function conversionText() {
   if (when)
     lines.push("", "🕒 *" + (c.offline ? "Última actualización" : "Fecha")
       + ":* " + when);
-  lines.push("🔗 Calculado con *Tasas VE*: https://giancarloh.github.io/tasas-ve/");
+  lines.push("🔗 Calculado con *Tasas VE*: https://tasas-ve.pages.dev/");
   return lines.join("\n");
 }
 function render(statusText) {
