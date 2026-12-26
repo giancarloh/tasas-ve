@@ -322,3 +322,26 @@ html{scroll-behavior:smooth}
   .rate .value small{display:inline;margin-left:.45rem;font-size:.88rem}
   .derived{font-size:.92rem}
 }
+
+/* Copia PNG: segundo botón, misma respiración que el principal */
+.share-img-btn{
+  display:flex;align-items:center;justify-content:center;gap:.6rem;
+  width:min(100%,34rem);margin:.6rem auto 0;min-height:50px;
+  border-radius:16px;font-size:1rem;font-weight:800;cursor:pointer;
+  background:var(--paper);color:var(--ink);
+  border:1.5px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+  box-shadow:var(--shadow);
+}
+.share-img-btn:disabled{opacity:.45;cursor:not-allowed}
+.copy-badge{text-align:center;color:var(--muted);font-size:.85rem;margin-top:.4rem}
+
+/* Fila de compartir estilo Zodia: un botón al lado del otro */
+.share-row{
+  display:flex;gap:.7rem;width:min(100%,34rem);margin-inline:auto;
+}
+.share-row .share-rates-btn,
+.share-row .share-img-btn{
+  flex:1 1 0;width:auto;margin:0;min-height:56px;
+  font-size:1rem;line-height:1.15;padding:.6rem .5rem;
+}
+.share-row .share-icon{flex:none}

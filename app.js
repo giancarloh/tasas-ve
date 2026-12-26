@@ -446,8 +446,10 @@ function renderShareRates() {
   if (!btn) return;
   const ready = Boolean(state.usd && state.eur);
   btn.disabled = !ready;
+  const imgBtn = $("#share-rates-img");
+  if (imgBtn) imgBtn.disabled = !ready;
   if (note) note.textContent = ready
-    ? "Ambas tasas BCV, con fecha y enlace."
+    ? "Comparte las tasas oficiales del dólar y el euro, en texto o en imagen."
     : "Esperando las tasas del dólar y el euro para poder compartirlas.";
 }
 function render(statusText) {
@@ -523,6 +525,70 @@ async function copyResult() {
 }
 $("#result").addEventListener("click", copyResult);
 $("#copy-result").addEventListener("click", copyResult);
+
+/* Imagen PNG de precios: se dibuja en el teléfono (canvas), sin servidor
+   ni peticiones extra. Se comparte como foto o se descarga. */
+function ratesImageBlob() {
+  return new Promise((resolve) => {
+    const usd = state.usd, eur = state.eur;
+    if (!usd || !eur) return resolve(null);
+    const W = 1080, H = 1350;
+    const cv = document.createElement("canvas");
+    cv.width = W; cv.height = H;
+    const x = cv.getContext("2d");
+    const bg = x.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, "#2b2c26"); bg.addColorStop(1, "#1d1e1a");
+    x.fillStyle = bg; x.fillRect(0, 0, W, H);
+    x.fillStyle = "#a6e22e"; x.fillRect(0, 0, W, 18);
+    const ink = "#f8f8f2", muted = "#b9bcae", accent = "#a6e22e", paper = "#2e2f28";
+    const font = (w, px) => w + " " + px + "px system-ui, 'Segoe UI', Roboto, sans-serif";
+    x.textAlign = "center";
+    x.fillStyle = accent; x.font = font(700, 40);
+    x.fillText("VENEZUELA · REFERENCIA CAMBIARIA", W / 2, 130);
+    x.fillStyle = ink; x.font = font(850, 118);
+    x.fillText("Tasas VE", W / 2, 260);
+    x.fillStyle = muted; x.font = font(600, 46);
+    x.fillText("Dólar y euro · BCV oficial", W / 2, 335);
+    const card = (y, label, value, unit) => {
+      x.beginPath(); x.roundRect(90, y, W - 180, 300, 42);
+      x.fillStyle = paper; x.fill();
+      x.lineWidth = 4; x.strokeStyle = "rgba(166,226,46,.65)"; x.stroke();
+      x.fillStyle = muted; x.font = font(750, 44);
+      x.fillText(label, W / 2, y + 88);
+      x.fillStyle = ink; x.font = font(850, 118);
+      x.fillText(value, W / 2, y + 212);
+      x.fillStyle = accent; x.font = font(750, 46);
+      x.fillText(unit, W / 2, y + 272);
+    };
+    card(400, "🇺🇸 DÓLAR · USD", fmtRate(usd.value), "bolívares por 1 US$");
+    card(740, "🇪🇺 EURO · EUR", fmtRate(eur.value), "bolívares por 1 €");
+    const times = [usd, eur].map((r) => parseDate(r.fetchedAt)).filter(Boolean);
+    const when = times.length
+      ? fmtDateTime(new Date(Math.min(...times.map((d) => d.getTime()))).toISOString()) : "";
+    const offline = !navigator.onLine || errors.usd || errors.eur;
+    x.fillStyle = muted; x.font = font(600, 42);
+    if (when) x.fillText((offline ? "Última actualización: " : "Fecha: ") + when, W / 2, 1125);
+    x.fillText("Fuente: tasa oficial BCV, vía DolarApi", W / 2, 1190);
+    x.fillStyle = accent; x.font = font(800, 50);
+    x.fillText("tasas-ve.pages.dev", W / 2, 1275);
+    cv.toBlob((b) => resolve(b), "image/png");
+  });
+}
+async function shareRatesImage() {
+  const blob = await ratesImageBlob();
+  if (!blob) return;
+  const file = new File([blob], "tasas-ve.png", { type: "image/png" });
+  const text = ratesShareText() || "Tasas VE · Dólar y euro BCV";
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: "Tasas VE", text }); return; }
+    catch (e) { if (e && e.name === "AbortError") return; }
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "tasas-ve.png"; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+$("#share-rates-img").addEventListener("click", shareRatesImage);
 $("#share-rates-wa").addEventListener("click", () => {
   const text = ratesShareText();
   if (!text) return;
