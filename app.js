@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE v9 — sin frameworks.
+/* Tasas VE copia UI/UX (base v9) — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -19,7 +19,7 @@ const URLS = {
   xau: "https://api.gold-api.com/price/XAU",
   xauBackup: "https://api.yadio.io/convert/1/XAU/USD",
 };
-const CODES = ["usd", "eur", "cop", "usdt", "xau"];
+const CODES = ["usd", "eur", "usdt", "cop"];
 const CACHE_KEY = "tasas-ve-v2";
 const OLD_CACHE_KEY = "tasas-ve-v1";
 const GRAMS_PER_OZ = 31.1034768;
@@ -236,38 +236,27 @@ const TAGS = {
   xau: (r) => r && r.source === "respaldo" ? "Spot · respaldo" : "Spot XAU",
 };
 function metaText(code, r) {
-  const parts = [];
-  if (code === "cop" && r.source !== "respaldo")
-    parts.push("Vigencia: " + fmtDate(r.sourceDate) + (r.until ? " al " + fmtDate(r.until) : ""));
-  else if ((code === "usd" || code === "eur") && r.fechaValor)
-    parts.push("Fecha valor BCV: " + r.fechaValor);
-  else if (code === "xau")
-    parts.push("Spot: " + fmtDateTime(r.sourceDate) +
-      (r.delayedMinutes ? " · retraso ~" + r.delayedMinutes + " min" : ""));
-  else if (r.sourceDate)
-    parts.push("Fecha de la fuente: " +
-      (code === "usdt" || r.source === "respaldo" ? fmtDateTime(r.sourceDate) : fmtDate(r.sourceDate)));
-  if (r.sourceName) parts.push("Fuente: " + r.sourceName);
-  parts.push("Consultado: " + fmtDateTime(r.fetchedAt));
-  return parts.join(" · ");
+  /* La hora de actualización va una sola vez, arriba. Aquí solo se
+     avisa cuando la tasa viene de la fuente de respaldo. */
+  if (r.source === "respaldo")
+    return "Fuente de respaldo: " + (r.sourceName || "respaldo");
+  return "";
 }
 function derivedText(code) {
   if (code === "cop") {
     const b = bsPerCop();
     return b
-      ? "Equivalencia calculada: 1 COP = " + nf(4, 6).format(b) + " Bs. · 1 Bs. = "
-        + nf(2, 4).format(1 / b) + " COP"
-      : "Equivalencia calculada: pendiente del dólar BCV y el peso.";
+      ? "1 COP = " + nf(4, 6).format(b) + " Bs."
+      : "Equivalencia pendiente del dólar BCV.";
   }
   if (code === "usdt") {
     const r = state.usdt;
     if (!r) return "Compra y venta P2P: —";
-    let t = "Compra (ask) " + fmtMoney(r.ask) + " Bs.";
-    if (r.bid) t += " · Venta (bid) " + fmtMoney(r.bid) + " Bs.";
-    if (r.markets) t += " · mediana de " + r.markets + " mercados";
+    let t = "Compra " + fmtMoney(r.ask) + " Bs.";
+    if (r.bid) t += " · Venta " + fmtMoney(r.bid) + " Bs.";
     if (state.usd) {
       const gap = (r.ask / state.usd.value - 1) * 100;
-      t += " · brecha vs BCV: " + (gap >= 0 ? "+" : "") + nf(1, 1).format(gap) + " %";
+      t += " · brecha " + (gap >= 0 ? "+" : "") + nf(1, 1).format(gap) + " % vs BCV";
     }
     return t;
   }
@@ -428,8 +417,42 @@ function conversionText() {
   lines.push("🔗 Calculado con *Tasas VE*: https://tasas-ve.pages.dev/");
   return lines.join("\n");
 }
+/* Un solo botón: dólar y euro BCV juntos por WhatsApp. */
+function ratesShareText() {
+  const usd = state.usd, eur = state.eur;
+  if (!usd || !eur) return null;
+  const offline = !navigator.onLine || errors.usd || errors.eur;
+  const times = [usd, eur].map((r) => parseDate(r.fetchedAt)).filter(Boolean);
+  const when = times.length
+    ? fmtDateTime(new Date(Math.min(...times.map((d) => d.getTime()))).toISOString())
+    : "";
+  const backup = usd.source === "respaldo" || eur.source === "respaldo";
+  const lines = [
+    "💱 *Tasas VE · Dólar y euro BCV*",
+    "🇺🇸 *Dólar:* 1 US$ = *" + fmtRate(usd.value) + " Bs.*",
+    "🇪🇺 *Euro:* 1 € = *" + fmtRate(eur.value) + " Bs.*",
+    "",
+    backup
+      ? "_Fuente: tasa oficial BCV; una tasa viene de la fuente de respaldo._"
+      : "_Fuente: tasa oficial BCV, vía DolarApi._",
+  ];
+  if (when)
+    lines.push("🕒 *" + (offline ? "Última actualización" : "Fecha") + ":* " + when);
+  lines.push("🔗 Ver en *Tasas VE*: https://tasas-ve.pages.dev/");
+  return lines.join("\n");
+}
+function renderShareRates() {
+  const btn = $("#share-rates-wa"), note = $("#share-rates-note");
+  if (!btn) return;
+  const ready = Boolean(state.usd && state.eur);
+  btn.disabled = !ready;
+  if (note) note.textContent = ready
+    ? "Ambas tasas BCV, con fecha y enlace."
+    : "Esperando las tasas del dólar y el euro para poder compartirlas.";
+}
 function render(statusText) {
   for (const code of CODES) renderCard(code);
+  renderShareRates();
   renderConverter();
   updateOfflineBanner();
   if (statusText !== undefined) {
@@ -481,7 +504,7 @@ document.querySelectorAll("[data-pair]").forEach((b) =>
     renderConverter();
   }));
 let copyTimer = null;
-$("#result").addEventListener("click", async () => {
+async function copyResult() {
   if (!lastConversion) return;
   const eq = lastConversion.eq;
   let copied = false;
@@ -497,6 +520,13 @@ $("#result").addEventListener("click", async () => {
   fb.textContent = copied ? "Copiado" : "No se pudo copiar";
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { fb.textContent = ""; }, 2000);
+}
+$("#result").addEventListener("click", copyResult);
+$("#copy-result").addEventListener("click", copyResult);
+$("#share-rates-wa").addEventListener("click", () => {
+  const text = ratesShareText();
+  if (!text) return;
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
 });
 $("#share-wa").addEventListener("click", () => {
   const text = conversionText();

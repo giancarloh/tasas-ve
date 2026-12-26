@@ -163,3 +163,162 @@ footer p{margin:.2rem 0}
   .calc-select{min-height:3.3rem;padding:.55rem .65rem}
   .share-wa{flex:1}
 }
+
+/* ===== Copia UI/UX: moderna y fácil, identidad Monokai suave =====
+   Método ui-ux-pro-max: una columna, tipografía grande, un CTA principal,
+   objetivos táctiles ≥48px, foco visible y movimiento sutil. */
+body{
+  background:
+    radial-gradient(52rem 26rem at 85% -8rem,
+      color-mix(in srgb,var(--accent) 13%,transparent),transparent 62%),
+    var(--bg);
+}
+.btn{min-height:48px;transition:transform .15s ease,box-shadow .15s ease,opacity .15s ease}
+.btn:active,.chip:active,.seg button:active,.swap-pill:active{transform:scale(.98)}
+.seg button{min-height:44px;padding:.5rem 1.05rem;font-size:.95rem}
+.status{font-size:.98rem}
+.rate{border-radius:24px;padding:1.25rem 1.3rem}
+.rate.primary{
+  border-color:color-mix(in srgb,var(--accent) 42%,var(--line));
+  box-shadow:inset 0 4px 0 var(--accent),var(--shadow);
+}
+.rate.primary .value{font-size:2.12rem}
+.value{font-size:1.95rem}
+.meta{font-size:.92rem}
+.converter,.sources{border-radius:24px}
+.converter{padding:1.4rem 1.35rem}
+.converter h2{font-size:1.38rem;margin-bottom:1rem}
+
+/* Botón único: dólar + euro por WhatsApp */
+.share-rates{margin:0 0 1.15rem;text-align:center}
+.share-rates-btn{
+  width:100%;min-height:62px;border-radius:20px;
+  display:flex;align-items:center;justify-content:center;gap:.65rem;
+  font-size:1.1rem;font-weight:800;letter-spacing:-.01em;
+  box-shadow:0 12px 26px color-mix(in srgb,var(--accent) 30%,transparent);
+}
+.share-rates-btn:disabled{cursor:not-allowed;box-shadow:none}
+.share-icon{width:1.45rem;height:1.45rem;flex:none}
+.share-rates-note{margin:.5rem 0 0;color:var(--muted);font-size:.92rem;font-weight:600}
+
+/* Calculadora: monto y resultado grandes, todo tocable sin puntería fina */
+.chips{gap:.55rem}
+.chip{min-height:48px;padding:.6rem 1.05rem;font-size:.97rem;
+  transition:transform .15s ease,background .15s ease,color .15s ease}
+.calc-field label,.calc-label{font-size:.97rem;color:var(--ink);font-weight:750}
+.calc-row{gap:.7rem;margin-top:.45rem}
+.calc-amount,.calc-result{
+  min-height:4.5rem;padding:.75rem 1.05rem;border-radius:20px;
+  font-size:2.2rem;border-width:1.5px;
+}
+.calc-amount:focus{border-color:var(--accent)}
+.calc-result{
+  background:color-mix(in srgb,var(--accent) 12%,var(--field));
+  border-color:color-mix(in srgb,var(--accent) 45%,var(--line));
+}
+.calc-select{min-height:4.5rem;border-radius:20px;padding:.75rem .9rem;font-size:1.08rem}
+.calc-swap-row{margin:.7rem 0}
+.swap-pill{
+  appearance:none;min-height:50px;padding:.65rem 1.5rem;border-radius:999px;
+  border:1px solid transparent;background:var(--accent);color:var(--accent-ink);
+  font:inherit;font-size:1.05rem;font-weight:800;cursor:pointer;
+  box-shadow:0 8px 18px color-mix(in srgb,var(--accent) 28%,transparent);
+  transition:transform .15s ease;
+}
+.note{font-size:.99rem;line-height:1.55;margin-top:.7rem}
+.calc-actions{gap:.7rem;margin-top:1.15rem}
+.share-wa,.copy-btn{min-height:56px;padding:.8rem 1.45rem;font-size:1.04rem;border-radius:999px}
+.copy-feedback{font-size:1rem}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,summary:focus-visible{
+  outline:3px solid var(--accent);outline-offset:3px;
+}
+.copy-badge{
+  display:inline-block;margin-top:.55rem;padding:.3rem .85rem;border-radius:999px;
+  border:1px dashed var(--line);background:var(--paper);font-weight:700;
+}
+@media (max-width:620px){
+  .rate.primary .value{font-size:2.05rem}
+  .value{font-size:1.9rem}
+  .calc-amount{font-size:clamp(1.6rem,8vw,1.95rem);min-height:4.1rem}
+  .calc-result{font-size:clamp(1.28rem,6.1vw,1.7rem);min-height:4.1rem}
+  .kicker{white-space:nowrap;font-size:.76rem}
+  .calc-select{min-height:4.1rem}
+  .calc-actions .btn{flex:1 1 100%}
+}
+@media (min-width:621px){.rate.primary .value{font-size:1.98rem}}
+
+/* ===== Ajustes del Ingeniero (26 dic): estado visible, botón más
+   contenido, sin oro, orden USD·EUR·USDT·COP y calculadora a la vista ===== */
+html{scroll-behavior:smooth}
+.status-row{
+  display:flex;align-items:center;justify-content:space-between;
+  gap:.7rem;flex-wrap:wrap;margin:1rem 0 .8rem;
+}
+.status{
+  margin:0;display:inline-flex;align-items:center;gap:.55rem;
+  padding:.55rem 1rem;border-radius:999px;
+  background:var(--paper);border:1.5px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+  color:var(--ink);font-size:1rem;font-weight:780;box-shadow:var(--shadow);
+}
+.status::before{
+  content:"";width:.65rem;height:.65rem;border-radius:50%;flex:none;
+  background:var(--accent);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--accent) 22%,transparent);
+}
+.calc-jump{
+  display:inline-flex;align-items:center;min-height:48px;
+  padding:.55rem 1.1rem;border-radius:999px;text-decoration:none;
+  background:color-mix(in srgb,var(--accent) 14%,var(--paper));
+  border:1.5px solid color-mix(in srgb,var(--accent) 55%,var(--line));
+  color:var(--ink);font-weight:800;font-size:.98rem;
+}
+.share-rates{margin-bottom:1rem}
+.share-rates-btn{min-height:54px;font-size:1.03rem;border-radius:18px}
+.share-icon{width:1.3rem;height:1.3rem}
+.share-rates-note{font-size:.88rem;margin-top:.45rem}
+/* Cuatro tasas en 2×2: la calculadora asoma en la primera pantalla */
+.rates{grid-template-columns:repeat(2,1fr);gap:.8rem}
+.rate{padding:1.05rem 1.1rem}
+.rate .value{font-size:1.72rem}
+.rate.primary .value{font-size:1.82rem}
+.value small{display:block;margin-top:.15rem;font-size:.84rem}
+.meta{font-size:.84rem}
+.derived{font-size:.9rem}
+.converter{scroll-margin-top:1rem}
+@media (max-width:620px){
+  .status{font-size:.96rem;padding:.5rem .9rem}
+  .calc-jump{min-height:44px;padding:.45rem .95rem;font-size:.94rem}
+  .rates{gap:.65rem}
+  .rate{padding:.95rem .95rem;border-radius:20px}
+  .rate .value{font-size:1.34rem}
+  .rate.primary .value{font-size:1.38rem;letter-spacing:-.05em}
+  .value small{font-size:.78rem}
+  .code{font-size:.92rem}
+  .tag{font-size:.64rem;padding:.24rem .5rem}
+  .meta{font-size:.78rem;line-height:1.4}
+  .derived{font-size:.82rem}
+}
+
+/* ===== Tercera vuelta: aire en móvil y tarjetas sin lectura repetida ===== */
+.meta:empty{display:none}
+.share-rates{padding-inline:.4rem}
+.share-rates-btn{
+  width:min(100%,34rem);margin-inline:auto;
+  min-height:50px;font-size:1rem;border-radius:16px;
+}
+@media (max-width:620px){
+  /* Dólar y euro a todo el ancho, uno bajo el otro; USDT y peso comparten fila */
+  .rate.primary{grid-column:1/-1;padding:1.05rem 1.15rem}
+  .rate.primary .value{font-size:1.95rem;margin:.6rem 0 .1rem}
+  .rate.primary .value small{display:inline;margin-left:.45rem;font-size:.88rem}
+  .share-rates{padding-inline:.55rem}
+  .share-rates-btn{min-height:50px}
+}
+
+/* Cuarta vuelta: en móvil ninguna tarjeta comparte fila */
+@media (max-width:620px){
+  .rate{grid-column:1/-1;padding:1.05rem 1.15rem}
+  .rate .value{font-size:1.65rem;margin:.6rem 0 .1rem}
+  .rate .value small{display:inline;margin-left:.45rem;font-size:.88rem}
+  .derived{font-size:.92rem}
+}

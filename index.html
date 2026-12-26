@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="description" content="Dólar y euro BCV, peso colombiano, USDT P2P y oro, con calculadora rápida y fuentes de respaldo. PWA ligera, sin cuentas.">
+<meta name="description" content="Dólar y euro BCV, USDT P2P y peso colombiano, con calculadora rápida y fuentes de respaldo. PWA ligera, sin cuentas.">
 <meta name="theme-color" id="theme-color" content="#0b4f3a">
-<title>Tasas VE — BCV, peso, USDT y oro</title>
+<title>Tasas VE — BCV, USDT y peso</title>
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="./icons/icon-192.png">
 <script src="./theme.js"></script>
-<link rel="stylesheet" href="./styles.css?v=9">
+<link rel="stylesheet" href="./styles.css?v=10">
 </head>
 <body>
 <header class="top">
@@ -37,26 +37,30 @@
 </div>
 
 <main>
-  <p id="status" class="status" role="status">Consultando las tasas…</p>
+  <div class="status-row">
+    <p id="status" class="status" role="status">Consultando las tasas…</p>
+    <a class="calc-jump" href="#calculadora">Calculadora rápida ↓</a>
+  </div>
   <p id="offline-banner" class="offline" role="status" hidden></p>
 
+  <div class="share-rates">
+    <button id="share-rates-wa" class="btn share-rates-btn" type="button" disabled>
+      <svg class="share-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 10.6 6.8-4.2M8.6 13.4l6.8 4.2"/></svg>
+      <span>Compartir dólar y euro por WhatsApp</span>
+    </button>
+    <p id="share-rates-note" class="share-rates-note">Ambas tasas BCV, con fecha y enlace.</p>
+  </div>
+
   <section class="rates" aria-label="Tasas">
-    <article class="rate" id="card-usd">
+    <article class="rate primary" id="card-usd">
       <div class="rate-head"><span class="code">USD</span><span class="tag" data-tag>BCV oficial</span></div>
       <p class="value"><span data-value>—</span> <small>Bs. / dólar</small></p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
     </article>
-    <article class="rate" id="card-eur">
+    <article class="rate primary" id="card-eur">
       <div class="rate-head"><span class="code">EUR</span><span class="tag" data-tag>BCV oficial</span></div>
       <p class="value"><span data-value>—</span> <small>Bs. / euro</small></p>
-      <p class="meta" data-meta>Sin datos todavía.</p>
-      <p class="error" data-error hidden></p>
-    </article>
-    <article class="rate" id="card-cop">
-      <div class="rate-head"><span class="code">COP</span><span class="tag" data-tag>TRM oficial</span></div>
-      <p class="value"><span data-value>—</span> <small>COP / dólar</small></p>
-      <p class="derived" data-derived>Equivalencia calculada: —</p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
     </article>
@@ -67,51 +71,51 @@
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
     </article>
-    <article class="rate gold" id="card-xau">
-      <div class="rate-head"><span class="code">ORO</span><span class="tag gold-tag" data-tag>Spot XAU</span></div>
-      <p class="value"><span data-value>—</span> <small>US$ / onza troy</small></p>
+    <article class="rate" id="card-cop">
+      <div class="rate-head"><span class="code">COP</span><span class="tag" data-tag>TRM oficial</span></div>
+      <p class="value"><span data-value>—</span> <small>COP / dólar</small></p>
       <p class="derived" data-derived>Equivalencia calculada: —</p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
     </article>
   </section>
 
-  <section class="converter" aria-label="Calculadora rápida">
+  <section class="converter" id="calculadora" aria-label="Calculadora rápida">
     <h2>Calculadora rápida</h2>
     <div class="chips" role="group" aria-label="Pares frecuentes">
       <button type="button" class="chip" data-pair="USD:VES">USD → Bs.</button>
       <button type="button" class="chip" data-pair="VES:USD">Bs. → USD</button>
+      <button type="button" class="chip" data-pair="EUR:VES">EUR → Bs.</button>
+      <button type="button" class="chip" data-pair="VES:EUR">Bs. → EUR</button>
       <button type="button" class="chip" data-pair="USDT:VES">USDT → Bs.</button>
       <button type="button" class="chip" data-pair="COP:VES">COP → Bs.</button>
     </div>
     <div class="calc-field">
       <label for="amount">Monto</label>
       <div class="calc-row">
-        <input id="amount" class="calc-amount" type="text" inputmode="decimal" value="100" autocomplete="off" aria-label="Monto a convertir">
+        <input id="amount" class="calc-amount" type="text" inputmode="decimal" enterkeyhint="done" value="100" autocomplete="off" aria-label="Monto a convertir" aria-describedby="conv-note">
         <select id="from" class="calc-select" aria-label="Moneda de origen">
           <option value="USD" selected>USD</option>
           <option value="EUR">EUR</option>
           <option value="COP">COP</option>
           <option value="USDT">USDT</option>
-          <option value="XAU">Oro · g</option>
           <option value="VES">Bs.</option>
         </select>
       </div>
     </div>
     <div class="calc-swap-row">
-      <button id="swap" class="swap-circle" type="button" aria-label="Invertir conversión">⇄</button>
+      <button id="swap" class="swap-pill" type="button" aria-label="Invertir conversión"><span aria-hidden="true">⇄</span> Invertir</button>
     </div>
     <div class="calc-field">
-      <span class="calc-label" id="result-label">Resultado · toca para copiar</span>
+      <span class="calc-label" id="result-label">Resultado</span>
       <div class="calc-row">
-        <button id="result" class="calc-result" type="button" aria-labelledby="result-label">—</button>
+        <button id="result" class="calc-result" type="button" aria-labelledby="result-label" aria-live="polite" title="Toca para copiar">—</button>
         <select id="to" class="calc-select" aria-label="Moneda de destino">
           <option value="VES" selected>Bs.</option>
           <option value="USD">USD</option>
           <option value="EUR">EUR</option>
           <option value="COP">COP</option>
           <option value="USDT">USDT</option>
-          <option value="XAU">Oro · g</option>
         </select>
       </div>
     </div>
@@ -125,7 +129,8 @@
     </div>
     <p class="note" id="conv-note"></p>
     <div class="calc-actions">
-      <button id="share-wa" class="btn share-wa" type="button">Compartir por WhatsApp</button>
+      <button id="share-wa" class="btn share-wa" type="button">Compartir cálculo por WhatsApp</button>
+      <button id="copy-result" class="btn ghost copy-btn" type="button">Copiar resultado</button>
       <span id="copy-feedback" class="copy-feedback" role="status" aria-live="polite"></span>
     </div>
   </section>
@@ -153,11 +158,6 @@
         Si CriptoYa falla, el respaldo aproximado es el dólar paralelo de
         <a href="https://yadio.io" target="_blank" rel="noopener">Yadio</a> (no es USDT P2P) y se etiqueta como tal.
         Es un precio de mercado P2P, no una tasa oficial.</li>
-      <li><strong>Oro:</strong> spot XAU en US$ por onza troy de
-        <a href="https://api.gold-api.com/price/XAU" target="_blank" rel="noopener">gold-api.com</a>;
-        si falla, el respaldo es <a href="https://yadio.io" target="_blank" rel="noopener">Yadio</a> (XAU/USD).
-        Bs. por onza y por gramo son equivalencias calculadas con el dólar BCV
-        (1 onza troy = 31,1035 g); no es precio de compra de una joyería ni del BCV.</li>
       <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha y su origen.</li>
     </ul>
   </details>
@@ -166,6 +166,6 @@
   <p>© <span id="year">2026</span> Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</p>
   <p>Hecho con <span role="img" aria-label="amor">❤️</span> por Kai y el Ingeniero</p>
 </footer>
-<script src="./app.js?v=9" defer></script>
+<script src="./app.js?v=10" defer></script>
 </body>
 </html>
