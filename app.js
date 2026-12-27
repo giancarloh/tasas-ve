@@ -41,6 +41,10 @@ function applyPrefs() {
     b.setAttribute("aria-pressed", String(b.dataset.themeBtn === theme)));
   document.querySelectorAll("[data-font-btn]").forEach((b) =>
     b.setAttribute("aria-pressed", String(b.dataset.fontBtn === font)));
+  const ts = document.querySelector(".theme-switch");
+  if (ts) ts.dataset.active = theme === "dark" ? "1" : "0";
+  const fs = document.querySelector(".font-switch");
+  if (fs) fs.dataset.active = String(Math.max(0, ["s", "m", "l"].indexOf(font)));
   const meta = document.getElementById("theme-color");
   if (meta) meta.content = theme === "dark" ? "#23241f" : "#0b4f3a";
 }
