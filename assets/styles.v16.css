@@ -1,4 +1,4 @@
-/* Tasas VE v15 — CSS limpio y consolidado con capas explícitas.
+/* Tasas VE v16 — CSS limpio y consolidado con capas explícitas.
    Sin fuentes web ni librerías: carga local inmediata.
    Contrastes verificados WCAG 2.2 AA (>=4.5:1 texto) y SC 1.4.11 (>=3:1 bordes UI). */
 
@@ -60,6 +60,10 @@
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
+
+  /* El atributo hidden debe ganar siempre: las reglas display de los
+     componentes (capas de autor) anulan el estilo hidden del navegador. */
+  [hidden] { display: none !important; }
 
   h1, h2, h3, p { margin: 0; }
 

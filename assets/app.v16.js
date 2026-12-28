@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE v15 — sin frameworks.
+/* Tasas VE v16 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -710,15 +710,35 @@ $("#share-wa").addEventListener("click", () => {
 window.addEventListener("offline", () => render(""));
 window.addEventListener("online", refresh);
 
+/* Botón Instalar: solo aparece si el navegador ofrece instalar y la app
+   no está instalada; se oculta al instalar (por el botón o por el menú
+   del navegador) y cuando ya se ejecuta como app instalada. */
 let installPrompt = null;
-window.addEventListener("beforeinstallprompt", (e) => {
-  e.preventDefault(); installPrompt = e; $("#install").hidden = false;
+const installBtn = $("#install");
+const isStandalone = () =>
+  matchMedia("(display-mode: standalone)").matches ||
+  matchMedia("(display-mode: minimal-ui)").matches ||
+  navigator.standalone === true;
+function hideInstall() {
+  installPrompt = null;
+  installBtn.hidden = true;
+}
+if (isStandalone()) hideInstall();
+matchMedia("(display-mode: standalone)").addEventListener("change", (e) => {
+  if (e.matches) hideInstall();
 });
-$("#install").addEventListener("click", async () => {
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  if (isStandalone()) return;
+  installPrompt = e;
+  installBtn.hidden = false;
+});
+window.addEventListener("appinstalled", hideInstall);
+installBtn.addEventListener("click", async () => {
   if (!installPrompt) return;
   installPrompt.prompt();
-  await installPrompt.userChoice;
-  installPrompt = null; $("#install").hidden = true;
+  try { await installPrompt.userChoice; } catch {}
+  hideInstall();
 });
 if ("serviceWorker" in navigator) {
   let reloading = false;
