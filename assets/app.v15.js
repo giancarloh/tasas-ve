@@ -1,5 +1,5 @@
 "use strict";
-/* Tasas VE copia UI/UX (base v9) — sin frameworks.
+/* Tasas VE v15 — sin frameworks.
    USD/EUR BCV: DolarApi (republica la tasa oficial) con respaldo Crom Studio.
    COP: TRM oficial datos.gov.co con respaldo de mercado open.er-api.com.
    USDT P2P: CriptoYa (mediana entre mercados); respaldo aproximado
@@ -62,6 +62,39 @@ document.querySelectorAll("[data-font-btn]").forEach((b) =>
   }));
 applyPrefs();
 $("#year").textContent = new Date().getFullYear();
+
+/* ---------- utilidades UI / portapapeles ---------- */
+let shareFeedbackTimer = null;
+function announceShare(message) {
+  const el = $("#share-feedback");
+  if (!el) return;
+  el.textContent = message;
+  el.classList.add("is-visible");
+  clearTimeout(shareFeedbackTimer);
+  shareFeedbackTimer = setTimeout(() => {
+    el.classList.remove("is-visible");
+  }, 3000);
+}
+
+async function copyToClipboard(text) {
+  let copied = false;
+  try {
+    await navigator.clipboard.writeText(text);
+    copied = true;
+  } catch {}
+  if (!copied) {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { copied = document.execCommand("copy"); } catch {}
+    ta.remove();
+  }
+  return copied;
+}
 
 /* ---------- caché por fuente ---------- */
 function validRecord(r) {
@@ -240,37 +273,59 @@ const TAGS = {
   xau: (r) => r && r.source === "respaldo" ? "Spot · respaldo" : "Spot XAU",
 };
 function metaText(code, r) {
-  /* La hora de actualización va una sola vez, arriba. Aquí solo se
-     avisa cuando la tasa viene de la fuente de respaldo. */
+  const parts = [];
+  if (r.fechaValor) parts.push("Fecha valor: " + fmtDate(r.fechaValor));
   if (r.source === "respaldo")
-    return "Fuente de respaldo: " + (r.sourceName || "respaldo");
-  return "";
+    parts.push("Fuente de respaldo: " + (r.sourceName || "respaldo"));
+  return parts.join(" · ");
 }
-function derivedText(code) {
+function renderDerived(code, derivedEl) {
+  if (!derivedEl) return;
+  derivedEl.textContent = "";
   if (code === "cop") {
     const b = bsPerCop();
-    return b
+    derivedEl.textContent = b
       ? "1 COP = " + nf(4, 6).format(b) + " Bs."
       : "Equivalencia pendiente del dólar BCV.";
+    return;
   }
   if (code === "usdt") {
     const r = state.usdt;
-    if (!r) return "Compra y venta P2P: —";
+    if (!r) {
+      derivedEl.textContent = "Compra y venta P2P: —";
+      return;
+    }
     let t = "Compra " + fmtMoney(r.ask) + " Bs.";
     if (r.bid) t += " · Venta " + fmtMoney(r.bid) + " Bs.";
+    derivedEl.appendChild(document.createTextNode(t));
     if (state.usd) {
       const gap = (r.ask / state.usd.value - 1) * 100;
-      t += " · brecha " + (gap >= 0 ? "+" : "") + nf(1, 1).format(gap) + " % vs BCV";
+      const pill = document.createElement("span");
+      pill.className = "gap-pill";
+      pill.textContent = "Brecha " + (gap >= 0 ? "+" : "") + nf(1, 1).format(gap) + " % vs BCV";
+      derivedEl.appendChild(pill);
     }
-    return t;
+    return;
   }
   if (code === "xau") {
     const r = state.xau;
-    if (!r) return "Equivalencia calculada: —";
-    if (!state.usd) return "Equivalencia en Bs. pendiente del dólar BCV.";
+    if (!r) { derivedEl.textContent = "Equivalencia calculada: —"; return; }
+    if (!state.usd) { derivedEl.textContent = "Equivalencia en Bs. pendiente del dólar BCV."; return; }
     const perOz = r.value * state.usd.value;
-    return "Calculado con BCV: " + fmtMoney(perOz) + " Bs. / onza troy · "
+    derivedEl.textContent = "Calculado con BCV: " + fmtMoney(perOz) + " Bs. / onza troy · "
       + fmtMoney(bsPerGramGold()) + " Bs. / gramo";
+  }
+}
+function formatCardCopyText(code) {
+  const r = state[code];
+  if (!r) return null;
+  if (code === "usd") return "1 USD = " + fmtRate(r.value) + " Bs. (" + TAGS.usd(r) + ")";
+  if (code === "eur") return "1 EUR = " + fmtRate(r.value) + " Bs. (" + TAGS.eur(r) + ")";
+  if (code === "usdt") return "1 USDT = " + fmtMoney(r.value) + " Bs. (" + TAGS.usdt(r) + ")";
+  if (code === "cop") {
+    const b = bsPerCop();
+    return "TRM: " + fmtMoney(r.value) + " COP / USD"
+      + (b ? " (1 COP = " + nf(4, 6).format(b) + " Bs.)" : "");
   }
   return null;
 }
@@ -303,9 +358,45 @@ function renderCard(code) {
       ? "Último valor válido · no se pudo actualizar ahora"
       : "Sin datos todavía. Revisa tu conexión y toca Actualizar.";
   } else errEl.hidden = true;
-  const derivedEl = card.querySelector("[data-derived]");
-  if (derivedEl) derivedEl.textContent = derivedText(code);
+  renderDerived(code, card.querySelector("[data-derived]"));
+  card.querySelectorAll(".rate-action").forEach((btn) => {
+    btn.disabled = !r;
+  });
 }
+
+/* ---------- acciones rápidas en tarjetas ---------- */
+document.querySelectorAll("[data-use-rate]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const cur = btn.dataset.useRate;
+    const fromEl = $("#from"), toEl = $("#to"), amountEl = $("#amount");
+    fromEl.value = cur;
+    if (toEl.value === cur) toEl.value = "VES";
+    renderConverter();
+    const calc = $("#calculadora");
+    if (calc) calc.scrollIntoView({ behavior: "smooth", block: "start" });
+    amountEl.focus({ preventScroll: true });
+    amountEl.select();
+  });
+});
+
+document.querySelectorAll("[data-copy-rate]").forEach((btn) => {
+  let t = null;
+  btn.addEventListener("click", async () => {
+    const code = btn.dataset.copyRate;
+    const text = formatCardCopyText(code);
+    if (!text) return;
+    const ok = await copyToClipboard(text);
+    const orig = "Copiar";
+    btn.textContent = ok ? "Copiado" : "Error";
+    btn.classList.toggle("is-copied", ok);
+    announceShare(ok ? "Tasa copiada: " + text : "No se pudo copiar la tasa");
+    clearTimeout(t);
+    t = setTimeout(() => {
+      btn.textContent = orig;
+      btn.classList.remove("is-copied");
+    }, 1800);
+  });
+});
 
 /* ---------- conversor ---------- */
 function rateToBs(cur) {
@@ -387,7 +478,11 @@ function renderConverter() {
     b.setAttribute("aria-pressed", String(amount !== null && Number(b.dataset.amount) === amount)));
   lastConversion = null;
   $("#share-wa").disabled = true;
-  if (amount === null) { if (document.activeElement !== result) result.value = ""; note.textContent = "Escribe un monto válido."; return; }
+  if (amount === null) {
+    if (document.activeElement !== result) result.value = "";
+    note.textContent = "Escribe un monto válido.";
+    return;
+  }
   if (!rf || !rt) {
     if (document.activeElement !== result) result.value = "";
     note.textContent = "Falta una tasa para convertir; actualiza o revisa el error de la fuente.";
@@ -410,8 +505,6 @@ function conversionText() {
   if (!c) return null;
   const rateName = c.method || "tasa de referencia";
   const when = c.at ? fmtDateTime(c.at) : "";
-  /* Formato de WhatsApp: *negrita* en subtítulos y datos clave,
-     _cursiva_ para la fuente y pocos emojis, sin perder seriedad. */
   const lines = [
     "💱 *Tasas VE · Conversión*",
     "*" + c.eq + "*",
@@ -426,7 +519,6 @@ function conversionText() {
   lines.push("🔗 Calculado con *Tasas VE*: https://tasas-ve.pages.dev/");
   return lines.join("\n");
 }
-/* Un solo botón: dólar y euro BCV juntos por WhatsApp. */
 function ratesShareText() {
   const usd = state.usd, eur = state.eur;
   if (!usd || !eur) return null;
@@ -468,7 +560,14 @@ function render(statusText) {
   updateOfflineBanner();
   if (statusText !== undefined) {
     const statusEl = $("#status");
-    statusEl.innerHTML = statusText ? '<span class="status-dot" aria-hidden="true"></span>' + statusText : "";
+    statusEl.textContent = "";
+    if (statusText) {
+      const dot = document.createElement("span");
+      dot.className = "status-dot";
+      dot.setAttribute("aria-hidden", "true");
+      statusEl.appendChild(dot);
+      statusEl.appendChild(document.createTextNode(statusText));
+    }
     statusEl.hidden = !statusText;
   }
 }
@@ -490,10 +589,9 @@ async function refresh() {
   });
   if (ok) saveCache();
   const now = fmtDateTime(nowIso());
-  /* Si algo falló, el aviso general ya lo explica: sin línea técnica duplicada. */
   render(ok === CODES.length
     ? "Actualizado: " + now +
-      (backups ? " Algunas tasas usan su fuente de respaldo, indicado en cada tarjeta." : "")
+      (backups ? " · Algunas tasas usan respaldo" : "")
     : "");
   btn.disabled = false; btn.classList.remove("spinning");
 }
@@ -515,23 +613,18 @@ $("#swap").addEventListener("click", () => {
 });
 document.querySelectorAll("[data-amount]").forEach((b) =>
   b.addEventListener("click", () => { $("#amount").value = b.dataset.amount; renderConverter(); }));
+
 let copyTimer = null;
 async function copyResult() {
   if (!lastConversion) return;
-  const eq = lastConversion.eq;
-  let copied = false;
-  try { await navigator.clipboard.writeText(eq); copied = true; } catch {}
-  if (!copied) {
-    const ta = document.createElement("textarea");
-    ta.value = eq; ta.style.position = "fixed"; ta.style.opacity = "0";
-    document.body.appendChild(ta); ta.select();
-    try { copied = document.execCommand("copy"); } catch {}
-    ta.remove();
-  }
+  const copied = await copyToClipboard(lastConversion.eq);
   const fb = $("#copy-feedback");
   fb.textContent = copied ? "Copiado" : "No se pudo copiar";
+  fb.classList.add("is-visible");
   clearTimeout(copyTimer);
-  copyTimer = setTimeout(() => { fb.textContent = ""; }, 2000);
+  copyTimer = setTimeout(() => {
+    fb.classList.remove("is-visible");
+  }, 2200);
 }
 $("#copy-result").addEventListener("click", copyResult);
 
@@ -589,27 +682,32 @@ async function shareRatesImage() {
   const file = new File([blob], "tasas-ve.png", { type: "image/png" });
   const text = ratesShareText() || "Tasas VE · Dólar y euro BCV";
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
-    try { await navigator.share({ files: [file], title: "Tasas VE", text }); return; }
-    catch (e) { if (e && e.name === "AbortError") return; }
+    try {
+      await navigator.share({ files: [file], title: "Tasas VE", text });
+      announceShare("Imagen compartida");
+      return;
+    } catch (e) {
+      if (e && e.name === "AbortError") return;
+    }
   }
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url; a.download = "tasas-ve.png"; a.click();
   setTimeout(() => URL.revokeObjectURL(url), 4000);
+  announceShare("Imagen descargada (tasas-ve.png)");
 }
 $("#share-rates-img").addEventListener("click", shareRatesImage);
 $("#share-rates-wa").addEventListener("click", () => {
   const text = ratesShareText();
   if (!text) return;
-  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
 });
 $("#share-wa").addEventListener("click", () => {
   const text = conversionText();
   if (!text) return;
-  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener");
+  window.open("https://wa.me/?text=" + encodeURIComponent(text), "_blank", "noopener,noreferrer");
 });
-window.addEventListener("offline", () =>
-  render(""));
+window.addEventListener("offline", () => render(""));
 window.addEventListener("online", refresh);
 
 let installPrompt = null;
@@ -623,8 +721,6 @@ $("#install").addEventListener("click", async () => {
   installPrompt = null; $("#install").hidden = true;
 });
 if ("serviceWorker" in navigator) {
-  /* Si un SW nuevo toma el control, recargar una vez para no mezclar
-     index nuevo con app.js/styles.css viejos de la caché anterior. */
   let reloading = false;
   navigator.serviceWorker.addEventListener("controllerchange", () => {
     if (reloading) return;

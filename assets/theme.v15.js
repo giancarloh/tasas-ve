@@ -7,6 +7,7 @@
     document.documentElement.dataset.theme = t;
     var f = localStorage.getItem("tasas-ve-font");
     if (f === "s" || f === "m" || f === "l") document.documentElement.dataset.font = f;
-    document.getElementById("theme-color").content = t === "dark" ? "#23241f" : "#0b4f3a";
+    var meta = document.getElementById("theme-color");
+    if (meta) meta.content = t === "dark" ? "#23241f" : "#0b4f3a";
   } catch (e) {}
 })();
