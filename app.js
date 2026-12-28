@@ -98,7 +98,7 @@ function fmtDate(s) {
   if (!d) return s || "sin fecha";
   return new Intl.DateTimeFormat("es-VE", {
     day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-  }).format(d);
+  }).format(d).replace(/\.\.$/, ".");
 }
 function fmtDateTime(s) {
   const d = parseDate(s);
@@ -282,8 +282,15 @@ function renderCard(code) {
   const errEl = card.querySelector("[data-error]");
   card.querySelector("[data-tag]").textContent = TAGS[code](r);
   if (r) {
-    valueEl.textContent = (code === "cop" || code === "xau" || code === "usdt")
-      ? fmtMoney(r.value) : fmtRate(r.value);
+    const minorEl = card.querySelector("[data-value-minor]");
+    if (code === "cop" || code === "xau" || code === "usdt") {
+      valueEl.textContent = fmtMoney(r.value);
+      if (minorEl) minorEl.textContent = "";
+    } else {
+      const full = fmtRate(r.value);
+      valueEl.textContent = full.slice(0, -2);
+      if (minorEl) minorEl.textContent = full.slice(-2);
+    }
     metaEl.textContent = metaText(code, r);
   } else {
     valueEl.textContent = "—";
@@ -310,7 +317,7 @@ function rateToBs(cur) {
   if (cur === "XAU") return bsPerGramGold(); // por gramo
   return null;
 }
-const SYMBOL = { VES: "Bs.", USD: "US$", EUR: "€", COP: "COP", USDT: "USDT", XAU: "g de oro" };
+const SYMBOL = { VES: "Bs.", USD: "USD", EUR: "€", COP: "COP", USDT: "USDT", XAU: "g de oro" };
 function methodNote(from, to) {
   const notes = [];
   if (from === "COP" || to === "COP")
@@ -375,22 +382,20 @@ function renderConverter() {
   const amount = parseAmount($("#amount").value);
   const from = $("#from").value, to = $("#to").value;
   const rf = rateToBs(from), rt = rateToBs(to);
-  const result = $("#result"), note = $("#conv-note");
-  document.querySelectorAll("[data-pair]").forEach((b) =>
-    b.setAttribute("aria-pressed", String(b.dataset.pair === from + ":" + to)));
+  const result = $("#result-input"), note = $("#conv-note");
   document.querySelectorAll("[data-amount]").forEach((b) =>
     b.setAttribute("aria-pressed", String(amount !== null && Number(b.dataset.amount) === amount)));
   lastConversion = null;
   $("#share-wa").disabled = true;
-  if (amount === null) { result.textContent = "—"; note.textContent = "Escribe un monto válido."; return; }
+  if (amount === null) { if (document.activeElement !== result) result.value = ""; note.textContent = "Escribe un monto válido."; return; }
   if (!rf || !rt) {
-    result.textContent = "—";
+    if (document.activeElement !== result) result.value = "";
     note.textContent = "Falta una tasa para convertir; actualiza o revisa el error de la fuente.";
     return;
   }
   const out = amount * rf / rt;
   const fmtOut = (to === "XAU" || from === "XAU") ? nf(2, 4) : nf(2, 2);
-  result.textContent = fmtOut.format(out) + " " + SYMBOL[to];
+  if (document.activeElement !== result) result.value = fmtOut.format(out);
   const m = methodNote(from, to);
   note.textContent = fmtMoney(amount) + " " + SYMBOL[from] + " = " + fmtOut.format(out) + " " + SYMBOL[to]
     + " · 1 " + SYMBOL[from] + " = " + nf(4, 6).format(rf / rt) + " " + SYMBOL[to]
@@ -433,7 +438,7 @@ function ratesShareText() {
   const backup = usd.source === "respaldo" || eur.source === "respaldo";
   const lines = [
     "💱 *Tasas VE · Dólar y euro BCV*",
-    "🇺🇸 *Dólar:* 1 US$ = *" + fmtRate(usd.value) + " Bs.*",
+    "🇺🇸 *Dólar:* 1 USD = *" + fmtRate(usd.value) + " Bs.*",
     "🇪🇺 *Euro:* 1 € = *" + fmtRate(eur.value) + " Bs.*",
     "",
     backup
@@ -463,13 +468,13 @@ function render(statusText) {
   updateOfflineBanner();
   if (statusText !== undefined) {
     const statusEl = $("#status");
-    statusEl.textContent = statusText;
+    statusEl.innerHTML = statusText ? '<span class="status-dot" aria-hidden="true"></span>' + statusText : "";
     statusEl.hidden = !statusText;
   }
 }
 async function refresh() {
   const btn = $("#refresh");
-  btn.disabled = true; btn.textContent = "Actualizando…";
+  btn.disabled = true; btn.classList.add("spinning");
   const results = await Promise.allSettled(CODES.map((c) => FETCHERS[c]()));
   let ok = 0, backups = 0;
   results.forEach((res, i) => {
@@ -487,15 +492,22 @@ async function refresh() {
   const now = fmtDateTime(nowIso());
   /* Si algo falló, el aviso general ya lo explica: sin línea técnica duplicada. */
   render(ok === CODES.length
-    ? "Actualizado: " + now + "." +
+    ? "Actualizado: " + now +
       (backups ? " Algunas tasas usan su fuente de respaldo, indicado en cada tarjeta." : "")
     : "");
-  btn.disabled = false; btn.textContent = "Actualizar";
+  btn.disabled = false; btn.classList.remove("spinning");
 }
 
 $("#refresh").addEventListener("click", refresh);
 for (const id of ["amount", "from", "to"])
   $("#" + id).addEventListener("input", renderConverter);
+$("#result-input").addEventListener("input", () => {
+  const target = parseAmount($("#result-input").value);
+  const rf = rateToBs($("#from").value), rt = rateToBs($("#to").value);
+  if (target === null || !rf || !rt) { renderConverter(); return; }
+  $("#amount").value = nf(2, 2).format(target * rt / rf);
+  renderConverter();
+});
 $("#swap").addEventListener("click", () => {
   const f = $("#from"), t = $("#to");
   [f.value, t.value] = [t.value, f.value];
@@ -503,12 +515,6 @@ $("#swap").addEventListener("click", () => {
 });
 document.querySelectorAll("[data-amount]").forEach((b) =>
   b.addEventListener("click", () => { $("#amount").value = b.dataset.amount; renderConverter(); }));
-document.querySelectorAll("[data-pair]").forEach((b) =>
-  b.addEventListener("click", () => {
-    const [f, t] = b.dataset.pair.split(":");
-    $("#from").value = f; $("#to").value = t;
-    renderConverter();
-  }));
 let copyTimer = null;
 async function copyResult() {
   if (!lastConversion) return;
@@ -527,7 +533,6 @@ async function copyResult() {
   clearTimeout(copyTimer);
   copyTimer = setTimeout(() => { fb.textContent = ""; }, 2000);
 }
-$("#result").addEventListener("click", copyResult);
 $("#copy-result").addEventListener("click", copyResult);
 
 /* Imagen PNG de precios: se dibuja en el teléfono (canvas), sin servidor
@@ -564,7 +569,7 @@ function ratesImageBlob() {
       x.fillStyle = accent; x.font = font(750, 46);
       x.fillText(unit, W / 2, y + 272);
     };
-    card(400, "🇺🇸 DÓLAR · USD", fmtRate(usd.value), "bolívares por 1 US$");
+    card(400, "🇺🇸 DÓLAR · USD", fmtRate(usd.value), "bolívares por 1 USD");
     card(740, "🇪🇺 EURO · EUR", fmtRate(eur.value), "bolívares por 1 €");
     const times = [usd, eur].map((r) => parseDate(r.fetchedAt)).filter(Boolean);
     const when = times.length

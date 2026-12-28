@@ -1,11 +1,11 @@
 "use strict";
-/* Shell offline de Tasas VE v13. Las APIs nunca se cachean aquí:
+/* Shell offline de Tasas VE v14. Las APIs nunca se cachean aquí:
    la última respuesta válida vive en localStorage (app.js).
    Red primero para que una PWA instalada reciba la versión nueva;
    la caché solo entra sin conexión. */
-const CACHE = "tasas-ve-shell-v13";
+const CACHE = "tasas-ve-shell-v14";
 const SHELL = [
-  "./", "./index.html", "./styles.css?v=13", "./app.js?v=13",
+  "./", "./index.html", "./styles.css?v=14", "./app.js?v=14",
   "./theme.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png",
 ];
 self.addEventListener("install", (e) => {

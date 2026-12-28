@@ -425,3 +425,67 @@ html{scroll-behavior:smooth}
 .theme-switch button{font-size:1.3rem}
 .fa-s{font-size:.85rem}.fa-m{font-size:1.1rem}.fa-l{font-size:1.4rem}
 @media (prefers-reduced-motion:reduce){.switch-thumb{transition:none}}
+
+/* ===== Copia híbrida v14: UX fintech, identidad Monokai ===== */
+.top{padding-top:1.15rem;padding-bottom:.35rem;align-items:flex-start}
+.top h1{font-size:1.65rem;letter-spacing:-.03em}
+.status{display:flex;align-items:center;gap:.45rem;margin:.3rem 0 0;font-size:.85rem}
+.status-dot{flex:none;width:.55rem;height:.55rem;border-radius:50%;background:var(--accent)}
+.icon-btn{
+  display:grid;place-items:center;width:44px;height:44px;border-radius:50%;
+  background:transparent;border:1px solid var(--line);color:var(--ink);cursor:pointer;
+}
+.icon-btn svg{width:22px;height:22px}
+.icon-btn.spinning svg{animation:spin .9s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.prefs{padding-top:.45rem}
+.switch button svg{width:22px;height:22px}
+.rates{gap:.7rem;margin:.8rem 0 1rem}
+.rate,.rate.primary{
+  border:1px solid var(--line);border-top:1px solid var(--line);
+  border-radius:18px;padding:1rem 1.1rem;box-shadow:none;
+}
+.rate.primary{border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+.value,.rate.primary .value{font-size:1.95rem;font-weight:750;letter-spacing:-.02em;margin:.55rem 0 .1rem}
+.value-minor{font-size:1.35rem;font-weight:550;color:var(--muted)}
+.tag{font-size:.68rem}
+.derived{border-top:1px solid var(--line);padding-top:.55rem;margin-top:.6rem;font-size:.92rem}
+.meta{margin-top:.45rem}
+.converter{border-radius:18px;box-shadow:none;padding:1.1rem}
+.calc-block{
+  display:flex;align-items:center;gap:.7rem;background:var(--field);
+  border:1px solid var(--line);border-radius:16px;padding:.55rem .8rem;
+}
+.calc-block .calc-select{
+  flex:none;width:auto;min-height:44px;margin:0;padding:.4rem .5rem;
+  background:transparent;border:0;font-weight:800;font-size:1.02rem;
+}
+.calc-block .calc-amount{
+  flex:1;min-width:0;margin:0;padding:.3rem 0;background:transparent;border:0;
+  text-align:right;font-size:1.8rem;font-weight:750;letter-spacing:-.02em;min-height:52px;
+}
+.calc-block:focus-within{border-color:var(--accent)}
+.chips-scroll{flex-wrap:nowrap;overflow-x:auto;padding-bottom:.25rem;margin:.6rem 0 0;scrollbar-width:none}
+.chips-scroll::-webkit-scrollbar{display:none}
+.chips-scroll .chip{flex:none}
+.calc-swap-row{margin:.45rem 0}
+.swap-circle{
+  display:grid;place-items:center;width:40px;height:40px;border-radius:50%;
+  background:var(--paper);border:1px solid var(--line);color:var(--accent);cursor:pointer;
+}
+.swap-circle svg{width:20px;height:20px}
+.calc-actions{display:flex;gap:.6rem;flex-wrap:nowrap}
+.calc-actions .copy-btn{flex:2;min-height:52px}
+.calc-actions .share-wa{flex:3;min-height:52px;display:inline-flex;align-items:center;justify-content:center;gap:.5rem}
+.calc-actions .share-wa .share-icon{width:1.3rem;height:1.3rem}
+.copy-badge{text-align:center;color:var(--muted);font-size:.85rem;margin-top:.4rem}
+@media (max-width:620px){
+  .value,.rate.primary .value{font-size:1.8rem}
+  .value-minor{font-size:1.25rem}
+  .calc-actions .btn{flex:1 1 auto}
+}
+/* Ajustes captura v14 */
+.status{background:none;border:0;box-shadow:none;padding:0}
+.status::before{display:none}
+.calc-block .calc-amount,.calc-block .calc-select{border:0;box-shadow:none;outline:none;background:transparent}
+.calc-block .calc-amount:focus,.calc-block .calc-select:focus{outline:none;box-shadow:none}
