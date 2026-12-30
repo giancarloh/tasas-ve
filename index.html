@@ -41,8 +41,8 @@
   }
 }
 </script>
-<script src="./assets/theme.v16.js"></script>
-<link rel="stylesheet" href="./assets/styles.v16.css">
+<script src="./assets/theme.v17.js"></script>
+<link rel="stylesheet" href="./assets/styles.v17.css">
 </head>
 <body>
 <a class="skip-link" href="#calculadora">Saltar a la calculadora</a>
@@ -55,6 +55,10 @@
     </div>
     <div class="actions">
       <button id="install" class="btn ghost btn-install" type="button" hidden>Instalar</button>
+      <button type="button" id="open-settings" class="icon-btn settings-gear" aria-haspopup="dialog" title="Ajustes de monedas" aria-label="Ajustes de monedas">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h0a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h0a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v0a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+    
+  </button>
       <button id="refresh" class="icon-btn" type="button" aria-label="Actualizar tasas" title="Actualizar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
       </button>
@@ -113,7 +117,7 @@
     </article>
     <article class="rate" id="card-cop">
       <div class="rate-head"><h3 class="code">COP</h3><span class="tag" data-tag>TRM oficial</span></div>
-      <p class="value"><span data-value>—</span><span class="value-minor" data-value-minor></span> <small>COP / dólar</small></p>
+      <p class="value"><span data-value>—</span><span class="value-minor" data-value-minor></span> <small>Bs. / 1.000 COP</small></p>
       <p class="derived" data-derived>Equivalencia calculada: —</p>
       <p class="meta" data-meta>Sin datos todavía.</p>
       <p class="error" data-error hidden></p>
@@ -216,11 +220,21 @@
       <li>La última respuesta válida de cada fuente se guarda en este dispositivo y se muestra sin conexión, con su fecha y su origen.</li>
     </ul>
   </details>
+
+  <dialog id="settings" class="settings" aria-labelledby="settings-title">
+    <div class="settings-head">
+      <h2 id="settings-title">Monedas que quieres ver</h2>
+      <button type="button" id="close-settings" class="icon-btn" aria-label="Cerrar ajustes">✕</button>
+    </div>
+    <p class="settings-note">Marca las monedas y ordénalas con las flechas. Se guarda en tu teléfono, sin cuenta.</p>
+    <ul id="settings-list" class="settings-list"></ul>
+    <button type="button" id="settings-done" class="btn settings-done">Listo</button>
+  </dialog>
 </main>
 <footer>
   <p>© <span id="year">2026</span> Tasas VE · herramienta informativa; verifica la tasa vigente antes de una operación.</p>
   <p>Hecho con <span role="img" aria-label="amor">❤️</span> por Kai y el Ingeniero</p>
 </footer>
-<script src="./assets/app.v16.js" defer></script>
+<script src="./assets/app.v17.js" defer></script>
 </body>
 </html>
